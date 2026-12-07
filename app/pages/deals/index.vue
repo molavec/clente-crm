@@ -1,6 +1,21 @@
 <script setup lang="ts">
 useHead({ title: 'Pipeline' })
 
+const route = useRoute()
+const router = useRouter()
+
+// El deal abierto vive en la URL (?deal=<id>): el link se puede compartir y "atrás" cierra el panel
+const openDealId = computed(() => (typeof route.query.deal === 'string' ? route.query.deal : null))
+
+function openDeal(id: string) {
+  router.push({ query: { ...route.query, deal: id } })
+}
+
+function closeDeal() {
+  const { deal: _deal, ...rest } = route.query
+  router.push({ query: rest })
+}
+
 const viewMode = ref<'kanban' | 'list'>('kanban')
 const toast = ref('')
 const newDealModal = ref<{ open: () => void }>()
@@ -66,11 +81,13 @@ async function onMove({ deal, stageId, position }: { deal: BoardDeal, stageId: s
       No hay etapas. Ejecuta <code>pnpm db:seed</code> para crear las etapas por defecto.
     </div>
     <template v-else>
-      <KanbanBoard v-if="viewMode === 'kanban'" :stages="board" @move="onMove" />
-      <DealsTable v-else :stages="board" />
+      <KanbanBoard v-if="viewMode === 'kanban'" :stages="board" @move="onMove" @open="openDeal" />
+      <DealsTable v-else :stages="board" @open="openDeal" />
     </template>
 
     <NewDealModal ref="newDealModal" :stages="board" @created="refresh()" />
+
+    <DealDrawer :deal-id="openDealId" @close="closeDeal" />
 
     <div v-if="toast" class="toast toast-end">
       <div class="alert alert-warning">{{ toast }}</div>

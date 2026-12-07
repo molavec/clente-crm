@@ -69,4 +69,6 @@ pnpm db:studio      # explorador de la base de datos
 ## Reglas
 
 - No versionar `.env`; las variables nuevas se documentan en `.env.example`.
+- El usuario que realiza una acción se obtiene **solo** con `getCurrentUser()` (y `getMcpAgentUser()` en herramientas MCP), de `server/utils/users.ts`. No buscar usuarios por email en otros lugares: al agregar login, ese es el único punto que cambia.
+- `useFetch` devuelve datos con reactividad superficial (`deep: false` por defecto en Nuxt 4). Si el componente modifica esos datos por dentro (p. ej. drag & drop), usar `deep: true`.
 - Los cambios de esquema se hacen en `server/database/schema.ts` y se aplican con `db:generate` + `db:migrate` (no mezclar con `db:push`).

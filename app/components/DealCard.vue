@@ -3,7 +3,7 @@ defineProps<{ deal: BoardDeal }>()
 </script>
 
 <template>
-  <div class="deal-card card bg-base-200 border border-base-300">
+  <div class="deal-card card bg-base-200 border border-base-300" role="button" tabindex="0">
     <div class="card-body p-3.5 gap-1">
       <h3 class="font-medium text-sm leading-snug">{{ deal.title }}</h3>
       <p v-if="deal.contact" class="text-xs opacity-70">

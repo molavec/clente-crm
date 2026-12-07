@@ -35,10 +35,17 @@ const filtered = computed(() => {
         </thead>
         <tbody>
           <tr v-for="contact in filtered" :key="contact.id" class="hover">
-            <td class="font-medium">{{ contact.name }}</td>
+            <td class="font-medium">
+              <NuxtLink :to="`/contacts/${contact.id}`" class="link link-hover">{{ contact.name }}</NuxtLink>
+            </td>
             <td>{{ contact.email ?? '—' }}</td>
             <td>{{ contact.phone ?? '—' }}</td>
-            <td>{{ contact.company?.name ?? '—' }}</td>
+            <td>
+              <NuxtLink v-if="contact.company" :to="`/companies/${contact.company.id}`" class="link link-hover">
+                {{ contact.company.name }}
+              </NuxtLink>
+              <span v-else>—</span>
+            </td>
             <td class="text-right font-mono">{{ contact.dealCount }}</td>
           </tr>
           <tr v-if="filtered.length === 0">

@@ -35,7 +35,9 @@ const filtered = computed(() => {
         </thead>
         <tbody>
           <tr v-for="company in filtered" :key="company.id" class="hover">
-            <td class="font-medium">{{ company.name }}</td>
+            <td class="font-medium">
+              <NuxtLink :to="`/companies/${company.id}`" class="link link-hover">{{ company.name }}</NuxtLink>
+            </td>
             <td>{{ company.industry ?? '—' }}</td>
             <td>
               <a v-if="company.website" :href="company.website" target="_blank" rel="noopener" class="link">

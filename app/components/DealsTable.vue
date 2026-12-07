@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{ stages: BoardStage[] }>()
+const emit = defineEmits<{ open: [dealId: string] }>()
 
 const rows = computed(() =>
   props.stages.flatMap((stage) =>
@@ -20,7 +21,7 @@ const rows = computed(() =>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="deal in rows" :key="deal.id" class="hover">
+        <tr v-for="deal in rows" :key="deal.id" class="hover row" @click="emit('open', deal.id)">
           <td class="font-medium">{{ deal.title }}</td>
           <td>
             <div>{{ deal.contact?.name ?? 'Sin contacto' }}</div>
@@ -40,6 +41,10 @@ const rows = computed(() =>
 </template>
 
 <style scoped>
+.row {
+  cursor: pointer;
+}
+
 .empty {
   text-align: center;
   opacity: 0.6;

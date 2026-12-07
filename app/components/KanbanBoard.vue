@@ -7,6 +7,7 @@ defineProps<{ stages: BoardStage[] }>()
 
 const emit = defineEmits<{
   move: [payload: { deal: BoardDeal, stageId: string, position: number }]
+  open: [dealId: string]
 }>()
 
 /** Indexación fraccionaria: la posición nueva queda entre las vecinas. */
@@ -58,7 +59,13 @@ function onDrop(evt: SortableEvent, stage: BoardStage) {
         @add="(evt: SortableEvent) => onDrop(evt, stage)"
         @update="(evt: SortableEvent) => onDrop(evt, stage)"
       >
-        <DealCard v-for="deal in stage.deals" :key="deal.id" :deal="deal" />
+        <DealCard
+          v-for="deal in stage.deals"
+          :key="deal.id"
+          :deal="deal"
+          @click="emit('open', deal.id)"
+          @keydown.enter="emit('open', deal.id)"
+        />
       </VueDraggable>
     </div>
   </div>

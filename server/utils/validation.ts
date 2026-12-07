@@ -26,3 +26,21 @@ export const moveDealSchema = z.object(moveDealShape)
 
 export type CreateDealInput = z.infer<typeof createDealSchema>
 export type MoveDealInput = z.infer<typeof moveDealSchema>
+
+export const idParamSchema = z.object({ id: z.uuid() })
+
+export const noteTargetType = z.enum(['deal', 'contact', 'company'])
+
+export const createNoteShape = {
+  content: z.string().trim().min(1).max(10000).describe('Texto de la nota'),
+}
+
+export const noteTargetShape = {
+  targetType: noteTargetType.describe('Tipo de objetivo: deal, contact o company'),
+  targetId: z.uuid().describe('UUID del deal, contacto o empresa'),
+}
+
+export const createNoteSchema = z.object(createNoteShape)
+
+export type NoteTargetType = z.infer<typeof noteTargetType>
+export interface NoteTarget { type: NoteTargetType, id: string }

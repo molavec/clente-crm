@@ -50,8 +50,9 @@ El punto fuerte de esta arquitectura es que **Nitro centraliza la lógica de neg
 1. **Gestión de Pipeline (Kanban):** Columnas configurables por etapa con conteo y drag & drop fluido usando indexación fraccionaria (`doublePrecision`) para evitar reordenamientos masivos en la base de datos.
 2. **Vista de Lista:** Tabla responsiva sincronizada con el mismo estado del tablero para lectura rápida, ordenamiento y filtrado.
 3. **Gestión de Empresas, Contactos y Deals:** Las empresas (`companies`) tienen su propia tabla; una empresa puede tener muchos contactos (`contacts.companyId`) y un contacto puede tener muchos deals (cada deal referencia como máximo a un contacto vía `deals.contactId`, que es **opcional**: un deal puede existir sin contacto). La empresa de un deal se obtiene a través de su contacto; un deal sin contacto no tiene empresa.
-4. **Historial de Actividades:** Registro automático y manual de notas, cambios de etapa y acciones ejecutadas por agentes MCP.
+4. **Historial de Actividades:** Registro automático de eventos del sistema (creación, cambios de etapa, acciones de agentes MCP) en `activities`.
 5. **Capa MCP Nativa:** Exposición de herramientas tipadas con Zod y recursos del pipeline protegidos por Bearer Token.
+6. **Notas:** Notas de texto sobre deals, contactos y empresas en una sola tabla (`notes`), firmadas por su autor (`users`). Ver la iteración *Notas* en la sección 5.
 
 ### Decisiones Técnicas Clave
 * **Indexación Fraccionaria:** Al mover una tarjeta entre dos elementos con posiciones $P_1$ y $P_2$, la nueva posición se calcula como $\frac{P_1 + P_2}{2}$. Esto garantiza que cada movimiento requiera un único `UPDATE` en PostgreSQL.
@@ -413,9 +414,38 @@ Verificado en un build de producción: sin token o con token incorrecto → 401;
 
 ---
 
+### Iteración: Notas ✅
+
+**Objetivo:** notas de texto sobre deals, contactos y empresas, asociadas al usuario que las creó.
+
+**Modelo** (migración `0001`):
+- `users`: `name`, `email` (único sin distinguir mayúsculas), `isSystem`. Sin login todavía: el usuario actual es `DEFAULT_USER_EMAIL` (lo crea `pnpm db:seed`). Las acciones MCP firman como el usuario de sistema **Agente MCP** (`mcp-agent@system.local`).
+- `notes`: `content`, `authorId` → users, y **exactamente una** de `dealId` / `contactId` / `companyId` (CHECK `notes_single_target`). Las notas se borran junto con su deal, contacto o empresa (`cascade`).
+
+**Reglas de lectura** (`listNotes` en `crm.service.ts`):
+| Al cargar… | Se ven |
+|---|---|
+| Deal | Sus notas |
+| Contacto | Sus notas + las de todos sus deals (indicando de qué deal viene cada una) |
+| Empresa | Solo sus notas |
+
+**API REST** (mismo patrón para `deals`, `contacts` y `companies`):
+- `GET /api/{tipo}/:id` → detalle
+- `GET /api/{tipo}/:id/notes` → notas según las reglas
+- `POST /api/{tipo}/:id/notes` → `{ content }`; autor = `getCurrentUser()`
+
+**MCP:** `add-note` (`targetType`, `targetId`, `content`) y `get-notes` (`targetType`, `targetId`).
+
+**Interfaz:**
+- `NotesPanel.vue`: componente reutilizable (lista + formulario; Ctrl+Enter guarda).
+- Deal: panel lateral `DealDrawer.vue` al hacer clic en una tarjeta o fila; su estado vive en la URL (`/deals?deal=<id>`).
+- Contacto y empresa: páginas `/contacts/:id` y `/companies/:id`; las filas de los listados enlazan al detalle.
+
+---
+
 ### Fase 5: Endurecimiento ⬜
 
-- [ ] Autenticación para la API REST y la UI (hoy cualquiera puede mover deals).
+- [ ] Autenticación para la API REST y la UI (hoy cualquiera puede mover deals). La tabla `users` ya existe: el login solo reemplaza la implementación de `getCurrentUser()` en `server/utils/users.ts`.
 - [ ] Tests del servicio contra una base de prueba (servicio `postgres-test` en el compose).
 - [ ] ESLint + CI.
 - [ ] Renumerado de posiciones cuando la diferencia entre vecinas sea muy pequeña (límite de precisión de la indexación fraccionaria).

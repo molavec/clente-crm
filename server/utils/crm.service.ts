@@ -1,5 +1,5 @@
-import { eq, asc, ilike, or, inArray, sql } from 'drizzle-orm'
-import { stages, companies, contacts, deals, activities } from '../database/schema'
+import { eq, asc, desc, ilike, or, inArray, sql } from 'drizzle-orm'
+import { stages, companies, contacts, deals, activities, notes, users } from '../database/schema'
 
 const POSITION_GAP = 1000
 
@@ -206,4 +206,138 @@ export async function listCompanies() {
     .leftJoin(deals, eq(deals.contactId, contacts.id))
     .groupBy(companies.id)
     .orderBy(asc(companies.name))
+}
+
+// ─── Detalle ────────────────────────────────────────────────────────────────
+
+function notFound(what: string, id: string): never {
+  throw createError({ statusCode: 404, statusMessage: `${what} no encontrado: ${id}` })
+}
+
+export async function getDeal(id: string) {
+  const [row] = await useDb()
+    .select({
+      deal: deals,
+      stage: { id: stages.id, name: stages.name, color: stages.color },
+      contact: contacts,
+      company: companies,
+    })
+    .from(deals)
+    .innerJoin(stages, eq(deals.stageId, stages.id))
+    .leftJoin(contacts, eq(deals.contactId, contacts.id))
+    .leftJoin(companies, eq(contacts.companyId, companies.id))
+    .where(eq(deals.id, id))
+  if (!row) notFound('Deal', id)
+  return { ...row.deal, stage: row.stage, contact: row.contact, company: row.company }
+}
+
+export async function getContact(id: string) {
+  const db = useDb()
+  const [row] = await db
+    .select({ contact: contacts, company: companies })
+    .from(contacts)
+    .leftJoin(companies, eq(contacts.companyId, companies.id))
+    .where(eq(contacts.id, id))
+  if (!row) notFound('Contacto', id)
+
+  const contactDeals = await db
+    .select({
+      id: deals.id,
+      title: deals.title,
+      value: deals.value,
+      stage: { id: stages.id, name: stages.name, color: stages.color },
+    })
+    .from(deals)
+    .innerJoin(stages, eq(deals.stageId, stages.id))
+    .where(eq(deals.contactId, id))
+    .orderBy(asc(stages.order), asc(deals.position))
+
+  return { ...row.contact, company: row.company, deals: contactDeals }
+}
+
+export async function getCompany(id: string) {
+  const db = useDb()
+  const [company] = await db.select().from(companies).where(eq(companies.id, id))
+  if (!company) notFound('Empresa', id)
+
+  const companyContacts = await db
+    .select({
+      id: contacts.id,
+      name: contacts.name,
+      email: contacts.email,
+      phone: contacts.phone,
+      dealCount: sql<number>`count(${deals.id})::int`,
+    })
+    .from(contacts)
+    .leftJoin(deals, eq(deals.contactId, contacts.id))
+    .where(eq(contacts.companyId, id))
+    .groupBy(contacts.id)
+    .orderBy(asc(contacts.name))
+
+  return { ...company, contacts: companyContacts }
+}
+
+// ─── Notas ──────────────────────────────────────────────────────────────────
+
+const NOTE_TARGET_LABEL = { deal: 'Deal', contact: 'Contacto', company: 'Empresa' } as const
+
+async function assertNoteTargetExists({ type, id }: NoteTarget) {
+  const table = { deal: deals, contact: contacts, company: companies }[type]
+  const [row] = await useDb().select({ id: table.id }).from(table).where(eq(table.id, id))
+  if (!row) notFound(NOTE_TARGET_LABEL[type], id)
+}
+
+/** Select base: nota + autor + deal de origen (para mostrar de qué deal viene). */
+function selectNotes() {
+  return useDb()
+    .select({
+      id: notes.id,
+      content: notes.content,
+      createdAt: notes.createdAt,
+      updatedAt: notes.updatedAt,
+      author: { id: users.id, name: users.name, isSystem: users.isSystem },
+      deal: { id: deals.id, title: deals.title },
+    })
+    .from(notes)
+    .innerJoin(users, eq(notes.authorId, users.id))
+    .leftJoin(deals, eq(notes.dealId, deals.id))
+}
+
+/**
+ * Notas visibles desde un objetivo:
+ * - deal: las suyas
+ * - contact: las suyas + las de todos sus deals
+ * - company: solo las suyas
+ */
+export async function listNotes(target: NoteTarget) {
+  await assertNoteTargetExists(target)
+
+  const where = {
+    deal: () => eq(notes.dealId, target.id),
+    contact: () => or(
+      eq(notes.contactId, target.id),
+      inArray(notes.dealId, useDb().select({ id: deals.id }).from(deals).where(eq(deals.contactId, target.id))),
+    ),
+    company: () => eq(notes.companyId, target.id),
+  }[target.type]()
+
+  return selectNotes().where(where).orderBy(desc(notes.createdAt))
+}
+
+export async function createNote(target: NoteTarget, content: string, authorId: string) {
+  await assertNoteTargetExists(target)
+
+  const [created] = await useDb()
+    .insert(notes)
+    .values({
+      content,
+      authorId,
+      dealId: target.type === 'deal' ? target.id : null,
+      contactId: target.type === 'contact' ? target.id : null,
+      companyId: target.type === 'company' ? target.id : null,
+    })
+    .returning({ id: notes.id })
+
+  const [note] = await selectNotes().where(eq(notes.id, created!.id))
+  return note!
 }
