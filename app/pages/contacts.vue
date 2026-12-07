@@ -1,0 +1,66 @@
+<script setup lang="ts">
+useHead({ title: 'Contactos' })
+
+const search = ref('')
+const { data: contacts, error } = await useFetch<ContactRow[]>('/api/contacts', { default: () => [] })
+
+const filtered = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  if (!q) return contacts.value
+  return contacts.value.filter((c) =>
+    [c.name, c.email, c.phone, c.company?.name].some((v) => v?.toLowerCase().includes(q)),
+  )
+})
+</script>
+
+<template>
+  <div>
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <h1 class="text-2xl font-bold">Contactos</h1>
+      <input v-model="search" type="search" class="input input-sm search" placeholder="Buscar por nombre, email, teléfono o empresa">
+    </header>
+
+    <div v-if="error" class="alert alert-error">No se pudieron cargar los contactos.</div>
+
+    <div v-else class="overflow-x-auto rounded-box bg-base-100 shadow-sm">
+      <table class="table table-zebra">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Email</th>
+            <th>Teléfono</th>
+            <th>Empresa</th>
+            <th class="text-right">Deals</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="contact in filtered" :key="contact.id" class="hover">
+            <td class="font-medium">{{ contact.name }}</td>
+            <td>{{ contact.email ?? '—' }}</td>
+            <td>{{ contact.phone ?? '—' }}</td>
+            <td>{{ contact.company?.name ?? '—' }}</td>
+            <td class="text-right font-mono">{{ contact.dealCount }}</td>
+          </tr>
+          <tr v-if="filtered.length === 0">
+            <td colspan="5" class="empty">
+              {{ search ? 'Ningún contacto coincide con la búsqueda.' : 'No hay contactos todavía.' }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.search {
+  width: 100%;
+  max-width: 22rem;
+}
+
+.empty {
+  text-align: center;
+  opacity: 0.6;
+  padding-block: 2rem;
+}
+</style>

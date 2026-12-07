@@ -1,0 +1,72 @@
+# AGENTS.md
+
+Guía para agentes de IA que trabajan en este repositorio.
+
+## Proyecto
+
+Mini CRM (vistas Kanban + Lista) construido con **Nuxt 4** (motor de servidor Nitro).
+
+- **Base de datos:** PostgreSQL + Drizzle ORM (`postgres` driver, `drizzle-kit`).
+- **UI:** Tailwind CSS v4 + daisyUI.
+- **Agentes IA:** MCP vía `@nuxtjs/mcp-toolkit` + `zod`.
+- **Gestor de paquetes:** `pnpm` (no usar npm ni yarn).
+- **Plan de referencia:** `docs/init-plan.md`, organizado en fases. Revisa en qué fase está el trabajo antes de implementar.
+
+## Estructura (Nuxt 4)
+
+```text
+app/                  # Frontend (Vue). Componentes, páginas, assets.
+server/               # Backend Nitro
+  api/                # Endpoints REST
+  database/           # schema.ts, seed.ts y migrations/ de Drizzle
+  utils/              # db.ts y crm.service.ts (lógica de negocio)
+  mcp/                # Middleware, tools y resources MCP
+```
+
+- La lógica de negocio vive en `server/utils/crm.service.ts` y la comparten la API REST y las herramientas MCP. No dupliques lógica en los handlers.
+- Aprovecha los auto-imports de Nuxt y Nitro (`ref`, `computed`, `useFetch`, `defineEventHandler`, utilidades de `server/utils/`, etc.).
+
+## Componentes Vue (obligatorio)
+
+Todo archivo `.vue` debe cumplir:
+
+1. **TypeScript:** usar siempre `<script setup lang="ts">` (Composition API).
+2. **Orden de bloques:** `<script>` → `<template>` → `<style>`.
+3. **CSS scoped:** los estilos del componente van en `<style scoped>`. Los estilos globales solo en `app/assets/css/main.css`.
+
+```vue
+<script setup lang="ts">
+const props = defineProps<{ title: string }>()
+const count = ref(0)
+</script>
+
+<template>
+  <div class="card">
+    <h3>{{ props.title }}</h3>
+    <button class="btn btn-sm" @click="count++">{{ count }}</button>
+  </div>
+</template>
+
+<style scoped>
+.card {
+  min-width: 16rem;
+}
+</style>
+```
+
+## Comandos
+
+```bash
+pnpm dev            # servidor de desarrollo
+pnpm build          # build de producción
+pnpm db:up          # levanta PostgreSQL (docker compose)
+pnpm db:down        # detiene PostgreSQL
+pnpm db:generate    # genera migración desde schema.ts
+pnpm db:migrate     # aplica migraciones
+pnpm db:studio      # explorador de la base de datos
+```
+
+## Reglas
+
+- No versionar `.env`; las variables nuevas se documentan en `.env.example`.
+- Los cambios de esquema se hacen en `server/database/schema.ts` y se aplican con `db:generate` + `db:migrate` (no mezclar con `db:push`).
