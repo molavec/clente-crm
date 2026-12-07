@@ -5,7 +5,9 @@ const route = useRoute()
 // En móvil el sidebar es un drawer: se cierra al navegar
 watch(() => route.fullPath, () => (drawerOpen.value = false))
 
-const dealsActive = computed(() => route.path.startsWith('/deals'))
+// Activo por sección (incluye detalle, nuevo y editar): el active-class de
+// NuxtLink solo marca la ruta exacta porque las páginas no están anidadas
+const section = computed(() => route.path.split('/')[1] ?? '')
 </script>
 
 <template>
@@ -24,6 +26,9 @@ const dealsActive = computed(() => route.path.startsWith('/deals'))
       <main class="content">
         <slot />
       </main>
+
+      <AppToaster />
+      <ConfirmDialog />
     </div>
 
     <div class="drawer-side z-20">
@@ -34,26 +39,26 @@ const dealsActive = computed(() => route.path.startsWith('/deals'))
         <ul class="menu w-full">
           <li>
             <details open>
-              <summary :class="{ 'font-semibold': dealsActive }">
+              <summary :class="{ 'font-semibold': section === 'deals' }">
                 <svg class="icon" viewBox="0 0 24 24"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z" /></svg>
                 Deals
               </summary>
               <!-- Submenú de funnels: por ahora solo existe el pipeline principal -->
               <ul>
                 <li>
-                  <NuxtLink to="/deals" active-class="menu-active">Pipeline principal</NuxtLink>
+                  <NuxtLink to="/deals" :class="{ 'menu-active': section === 'deals' }">Pipeline principal</NuxtLink>
                 </li>
               </ul>
             </details>
           </li>
           <li>
-            <NuxtLink to="/contacts" active-class="menu-active">
+            <NuxtLink to="/contacts" :class="{ 'menu-active': section === 'contacts' }">
               <svg class="icon" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0" /></svg>
               Contactos
             </NuxtLink>
           </li>
           <li>
-            <NuxtLink to="/companies" active-class="menu-active">
+            <NuxtLink to="/companies" :class="{ 'menu-active': section === 'companies' }">
               <svg class="icon" viewBox="0 0 24 24"><path d="M4 20V6l8-3v17M12 9h8v11M8 8v.01M8 12v.01M8 16v.01M16 13v.01M16 17v.01M2 20h20" /></svg>
               Empresas
             </NuxtLink>

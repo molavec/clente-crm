@@ -1,4 +1,4 @@
 export default defineEventHandler(async (event) => {
-  const { id } = await getValidatedRouterParams(event, idParamSchema.parse)
+  const { id } = routeParamsAs(event, idParamSchema)
   return getDeal(id)
 })

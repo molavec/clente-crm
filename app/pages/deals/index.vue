@@ -17,8 +17,7 @@ function closeDeal() {
 }
 
 const viewMode = ref<'kanban' | 'list'>('kanban')
-const toast = ref('')
-const newDealModal = ref<{ open: () => void }>()
+const toast = useToast()
 
 // deep: true es obligatorio: Nuxt 4 usa shallowRef por defecto, y el drag & drop
 // muta stage.deals por dentro. Sin reactividad profunda Vue no re-renderiza y
@@ -28,11 +27,6 @@ const { data: board, refresh, error } = await useFetch<BoardStage[]>('/api/board
   deep: true,
 })
 
-function showToast(message: string) {
-  toast.value = message
-  setTimeout(() => (toast.value = ''), 4000)
-}
-
 async function onMove({ deal, stageId, position }: { deal: BoardDeal, stageId: string, position: number }) {
   try {
     await $fetch('/api/deals/move', {
@@ -41,7 +35,7 @@ async function onMove({ deal, stageId, position }: { deal: BoardDeal, stageId: s
     })
   } catch {
     // Revierte la actualización optimista recargando el estado real
-    showToast('No se pudo mover la tarjeta; se restauró el tablero.')
+    toast.error('No se pudo mover la tarjeta; se restauró el tablero.')
     await refresh()
   }
 }
@@ -68,9 +62,9 @@ async function onMove({ deal, stageId, position }: { deal: BoardDeal, stageId: s
             Vista Lista
           </button>
         </div>
-        <button class="btn btn-sm btn-primary" :disabled="!board.length" @click="newDealModal?.open()">
-          + Oportunidad
-        </button>
+        <NuxtLink to="/deals/new" class="btn btn-sm btn-primary" :class="{ 'btn-disabled': !board.length }">
+          + Nuevo deal
+        </NuxtLink>
       </div>
     </header>
 
@@ -85,12 +79,6 @@ async function onMove({ deal, stageId, position }: { deal: BoardDeal, stageId: s
       <DealsTable v-else :stages="board" @open="openDeal" />
     </template>
 
-    <NewDealModal ref="newDealModal" :stages="board" @created="refresh()" />
-
     <DealDrawer :deal-id="openDealId" @close="closeDeal" />
-
-    <div v-if="toast" class="toast toast-end">
-      <div class="alert alert-warning">{{ toast }}</div>
-    </div>
   </div>
 </template>

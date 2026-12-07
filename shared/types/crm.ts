@@ -86,3 +86,15 @@ export interface ContactDetail extends Contact {
 export interface CompanyDetail extends Company {
   contacts: { id: string, name: string, email: string | null, phone: string | null, dealCount: number }[]
 }
+
+export interface Activity {
+  id: string
+  type: 'note' | 'stage_change' | 'mcp_action' | string
+  content: string
+  createdAt: string
+}
+
+export interface Breadcrumb {
+  label: string
+  to?: string
+}

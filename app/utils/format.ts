@@ -21,3 +21,15 @@ export function formatRelative(iso: string) {
 export function formatDateTime(iso: string) {
   return dateTime.format(new Date(iso))
 }
+
+/** Mensaje legible de un error de $fetch. */
+export function getErrorMessage(e: unknown, fallback = 'Ocurrió un error') {
+  const err = e as {
+    data?: { statusMessage?: string }
+    statusMessage?: string
+  }
+  // El servidor (parseWith) pone el primer error de validación en statusMessage
+  return err?.data?.statusMessage
+    ?? err?.statusMessage
+    ?? fallback
+}

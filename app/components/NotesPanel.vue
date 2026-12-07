@@ -63,7 +63,7 @@ async function addNote() {
           <span v-if="note.author.isSystem" class="badge badge-xs badge-accent">Agente</span>
           <NuxtLink
             v-if="showSource && note.deal"
-            :to="{ path: '/deals', query: { deal: note.deal.id } }"
+            :to="`/deals/${note.deal.id}`"
             class="badge badge-xs badge-outline source"
           >
             Deal: {{ note.deal.title }}

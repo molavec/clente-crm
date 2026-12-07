@@ -71,4 +71,5 @@ pnpm db:studio      # explorador de la base de datos
 - No versionar `.env`; las variables nuevas se documentan en `.env.example`.
 - El usuario que realiza una acción se obtiene **solo** con `getCurrentUser()` (y `getMcpAgentUser()` en herramientas MCP), de `server/utils/users.ts`. No buscar usuarios por email en otros lugares: al agregar login, ese es el único punto que cambia.
 - `useFetch` devuelve datos con reactividad superficial (`deep: false` por defecto en Nuxt 4). Si el componente modifica esos datos por dentro (p. ej. drag & drop), usar `deep: true`.
+- En las rutas de `server/api/`, validar con `readBodyAs(event, schema)` y `routeParamsAs(event, schema)` (`server/utils/validation.ts`), no con `readValidatedBody` / `getValidatedRouterParams` de h3: estos re-envuelven el error como "Validation Error" y el mensaje legible se pierde.
 - Los cambios de esquema se hacen en `server/database/schema.ts` y se aplican con `db:generate` + `db:migrate` (no mezclar con `db:push`).

@@ -1,4 +1,8 @@
+import type { H3Event } from 'h3'
 import { z } from 'zod'
+
+// Mensajes de validación por defecto en español
+z.config(z.locales.es())
 
 /**
  * Esquemas de entrada compartidos entre la API REST (z.object(shape))
@@ -44,3 +48,71 @@ export const createNoteSchema = z.object(createNoteShape)
 
 export type NoteTargetType = z.infer<typeof noteTargetType>
 export interface NoteTarget { type: NoteTargetType, id: string }
+
+// ─── CRUD de contactos, empresas y deals ───────────────────────────────────
+
+/**
+ * Texto opcional de formulario: '' o solo espacios se guardan como null.
+ * undefined se conserva (en PATCH significa "no cambiar").
+ */
+const optionalText = (max: number) =>
+  z.string().trim().max(max).nullable().optional()
+    .transform((v) => (v === undefined ? undefined : v || null))
+
+const optionalEmail = z.string().trim().max(320).nullable().optional()
+  .transform((v) => (v === undefined ? undefined : v || null))
+  .refine((v) => v == null || z.email().safeParse(v).success, 'Email inválido')
+
+export const contactSchema = z.object({
+  name: z.string().trim().min(1, 'El nombre es obligatorio').max(200),
+  email: optionalEmail,
+  phone: optionalText(50),
+  companyId: z.uuid().nullable().optional(),
+})
+export const contactUpdateSchema = contactSchema.partial()
+
+export const companySchema = z.object({
+  name: z.string().trim().min(1, 'El nombre es obligatorio').max(200),
+  website: optionalText(500),
+  industry: optionalText(100),
+})
+export const companyUpdateSchema = companySchema.partial()
+
+export const dealUpdateSchema = z.object({
+  title: z.string().trim().min(1, 'El título es obligatorio').max(300),
+  value: z.number().int().min(0),
+  stageId: z.uuid(),
+  contactId: z.uuid().nullable(),
+}).partial()
+
+export type ContactInput = z.infer<typeof contactSchema>
+export type ContactUpdateInput = z.infer<typeof contactUpdateSchema>
+export type CompanyInput = z.infer<typeof companySchema>
+export type CompanyUpdateInput = z.infer<typeof companyUpdateSchema>
+export type DealUpdateInput = z.infer<typeof dealUpdateSchema>
+
+/**
+ * Valida con Zod y responde 400 con el primer error como statusMessage legible
+ * ("email: Email inválido") y la lista completa en data.issues.
+ * No se usa readValidatedBody de h3 porque re-envuelve cualquier error del
+ * validador como "Validation Error" y el mensaje se pierde.
+ */
+export function parseWith<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
+  const result = schema.safeParse(input)
+  if (result.success) return result.data
+  const issues = result.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
+  const first = issues[0]!
+  throw createError({
+    statusCode: 400,
+    statusMessage: first.path ? `${first.path}: ${first.message}` : first.message,
+    data: { issues },
+  })
+}
+
+export async function readBodyAs<T extends z.ZodType>(event: H3Event, schema: T) {
+  return parseWith(schema, await readBody(event))
+}
+
+export function routeParamsAs<T extends z.ZodType>(event: H3Event, schema: T) {
+  return parseWith(schema, getRouterParams(event))
+}

@@ -53,6 +53,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <dd>{{ formatDateTime(deal.createdAt) }}</dd>
           </dl>
 
+          <div class="flex gap-2">
+            <NuxtLink :to="`/deals/${deal.id}`" class="btn btn-sm btn-primary">Abrir deal</NuxtLink>
+            <NuxtLink :to="`/deals/${deal.id}/edit`" class="btn btn-sm">Editar</NuxtLink>
+          </div>
+
           <div class="divider my-0" />
 
           <!-- :key fuerza recargar las notas al cambiar de deal -->

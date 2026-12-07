@@ -341,3 +341,144 @@ export async function createNote(target: NoteTarget, content: string, authorId: 
   const [note] = await selectNotes().where(eq(notes.id, created!.id))
   return note!
 }
+
+// ─── CRUD ───────────────────────────────────────────────────────────────────
+
+/** Postgres: violación de índice único (p. ej. empresa con el mismo nombre). */
+function isUniqueViolation(e: unknown) {
+  const err = e as { code?: string, cause?: { code?: string } }
+  return err?.code === '23505' || err?.cause?.code === '23505'
+}
+
+/** "acme.com" → "https://acme.com"; deja intactas las URLs con esquema. */
+function normalizeWebsite(website: string | null | undefined) {
+  if (!website) return website
+  return /^https?:\/\//i.test(website) ? website : `https://${website}`
+}
+
+async function assertCompanyExists(id: string | null | undefined) {
+  if (!id) return
+  const [row] = await useDb().select({ id: companies.id }).from(companies).where(eq(companies.id, id))
+  if (!row) notFound('Empresa', id)
+}
+
+async function assertContactExists(id: string | null | undefined) {
+  if (!id) return
+  const [row] = await useDb().select({ id: contacts.id }).from(contacts).where(eq(contacts.id, id))
+  if (!row) notFound('Contacto', id)
+}
+
+// Empresas
+
+export async function createCompany(input: CompanyInput) {
+  try {
+    const [company] = await useDb()
+      .insert(companies)
+      .values({ ...input, website: normalizeWebsite(input.website) })
+      .returning()
+    return company!
+  } catch (e) {
+    if (isUniqueViolation(e)) throw createError({ statusCode: 409, statusMessage: `Ya existe una empresa llamada "${input.name}"` })
+    throw e
+  }
+}
+
+export async function updateCompany(id: string, input: CompanyUpdateInput) {
+  try {
+    const [company] = await useDb()
+      .update(companies)
+      .set({ ...input, website: normalizeWebsite(input.website) })
+      .where(eq(companies.id, id))
+      .returning()
+    if (!company) notFound('Empresa', id)
+    return company
+  } catch (e) {
+    if (isUniqueViolation(e)) throw createError({ statusCode: 409, statusMessage: `Ya existe una empresa llamada "${input.name}"` })
+    throw e
+  }
+}
+
+/** Sus contactos quedan sin empresa (FK set null); sus notas se borran. */
+export async function deleteCompany(id: string) {
+  const [deleted] = await useDb().delete(companies).where(eq(companies.id, id)).returning({ id: companies.id })
+  if (!deleted) notFound('Empresa', id)
+}
+
+// Contactos
+
+export async function createContact(input: ContactInput) {
+  await assertCompanyExists(input.companyId)
+  const [contact] = await useDb().insert(contacts).values(input).returning()
+  return contact!
+}
+
+export async function updateContact(id: string, input: ContactUpdateInput) {
+  await assertCompanyExists(input.companyId)
+  const [contact] = await useDb().update(contacts).set(input).where(eq(contacts.id, id)).returning()
+  if (!contact) notFound('Contacto', id)
+  return contact
+}
+
+/** Sus deals quedan sin contacto (FK set null); sus notas se borran. */
+export async function deleteContact(id: string) {
+  const [deleted] = await useDb().delete(contacts).where(eq(contacts.id, id)).returning({ id: contacts.id })
+  if (!deleted) notFound('Contacto', id)
+}
+
+// Deals
+
+/** Edita el deal. Si cambia de etapa, va al final de la nueva y queda en el historial. */
+export async function updateDeal(id: string, input: DealUpdateInput, source: ActivitySource = 'ui') {
+  return useDb().transaction(async (tx) => {
+    const db = tx as unknown as ReturnType<typeof useDb>
+
+    const [current] = await db
+      .select({ deal: deals, stageName: stages.name })
+      .from(deals)
+      .innerJoin(stages, eq(deals.stageId, stages.id))
+      .where(eq(deals.id, id))
+    if (!current) notFound('Deal', id)
+
+    await assertContactExists(input.contactId)
+
+    let position: number | undefined
+    let stageChange: string | undefined
+    if (input.stageId && input.stageId !== current.deal.stageId) {
+      const target = await assertStageExists(db, input.stageId)
+      position = await nextPositionInStage(db, target.id)
+      stageChange = `Etapa: ${current.stageName} → ${target.name}`
+    }
+
+    const [updated] = await db
+      .update(deals)
+      .set({ ...input, ...(position !== undefined && { position }) })
+      .where(eq(deals.id, id))
+      .returning()
+
+    if (stageChange) {
+      await db.insert(activities).values({
+        dealId: id,
+        type: source === 'mcp' ? 'mcp_action' : 'stage_change',
+        content: stageChange,
+      })
+    }
+    return updated!
+  })
+}
+
+/** Borra el deal junto con sus actividades y notas (cascade). */
+export async function deleteDeal(id: string) {
+  const [deleted] = await useDb().delete(deals).where(eq(deals.id, id)).returning({ id: deals.id })
+  if (!deleted) notFound('Deal', id)
+}
+
+/** Historial del deal, más reciente primero. */
+export async function listActivities(dealId: string) {
+  const [row] = await useDb().select({ id: deals.id }).from(deals).where(eq(deals.id, dealId))
+  if (!row) notFound('Deal', dealId)
+  return useDb()
+    .select({ id: activities.id, type: activities.type, content: activities.content, createdAt: activities.createdAt })
+    .from(activities)
+    .where(eq(activities.dealId, dealId))
+    .orderBy(desc(activities.createdAt))
+}

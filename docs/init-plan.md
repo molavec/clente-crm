@@ -443,6 +443,48 @@ Verificado en un build de producción: sin token o con token incorrecto → 401;
 
 ---
 
+### Iteración: Vistas y CRUD ✅
+
+**Objetivo:** las vistas típicas de un CRM para deals, contactos y empresas, con navegación entre ellas.
+
+| Ruta | Vista |
+|---|---|
+| `/deals` | Tablero Kanban / lista; clic en un deal abre el panel lateral (`?deal=<id>`) |
+| `/deals/new` | Alta (`?contactId=` y `?stageId=` precargan el formulario) |
+| `/deals/:id` | Detalle: datos, contacto, empresa, **historial de actividades** y notas |
+| `/deals/:id/edit` | Edición (cambiar de etapa la registra en el historial) |
+| `/contacts`, `/contacts/new`, `/contacts/:id`, `/contacts/:id/edit` | Listado, alta (`?companyId=`), detalle y edición |
+| `/companies`, `/companies/new`, `/companies/:id`, `/companies/:id/edit` | Listado, alta, detalle y edición |
+
+**API REST:** `POST /api/contacts`, `POST /api/companies`, `PATCH` y `DELETE` en `/api/{deals,contacts,companies}/:id`, `GET /api/deals/:id/activities` y `GET /api/stages`.
+
+**Eliminar:**
+- Empresa → sus contactos quedan sin empresa.
+- Contacto → sus deals quedan sin contacto.
+- Deal → se borran su historial y sus notas.
+- Siempre con confirmación, que avisa qué se verá afectado.
+
+**Navegación:**
+- Migas de pan (`AppBreadcrumbs`) en todas las páginas de detalle, alta y edición.
+- Enlaces cruzados entre deal ↔ contacto ↔ empresa.
+- Accesos rápidos: "+ Deal" desde un contacto, "+ Contacto" desde una empresa.
+- El sidebar marca la sección activa también en las subpáginas.
+
+**Componentes:**
+- `DealForm`, `ContactForm` y `CompanyForm` sirven para alta y edición.
+- `ActivityTimeline` muestra el historial del deal.
+- `AppToaster` y `useToast` dan avisos globales.
+- `ConfirmDialog` y `useConfirm` dan confirmaciones globales.
+- `NewDealModal` se reemplazó por la página `/deals/new`.
+
+**Validación:**
+- `readBodyAs` / `routeParamsAs` responden 400 con el primer error legible (p. ej. `email: Email inválido`).
+- Los mensajes de Zod salen en español.
+- Una empresa con nombre duplicado responde 409.
+- El sitio web se normaliza (`acme.com` → `https://acme.com`).
+
+---
+
 ### Fase 5: Endurecimiento ⬜
 
 - [ ] Autenticación para la API REST y la UI (hoy cualquiera puede mover deals). La tabla `users` ya existe: el login solo reemplaza la implementación de `getCurrentUser()` en `server/utils/users.ts`.

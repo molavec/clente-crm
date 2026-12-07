@@ -17,7 +17,10 @@ const filtered = computed(() => {
   <div>
     <header class="flex flex-wrap items-center justify-between gap-4 mb-6">
       <h1 class="text-2xl font-bold">Empresas</h1>
-      <input v-model="search" type="search" class="input input-sm search" placeholder="Buscar por nombre, industria o sitio web">
+      <div class="flex flex-wrap gap-2 grow justify-end">
+        <input v-model="search" type="search" class="input input-sm search" placeholder="Buscar por nombre, industria o sitio web">
+        <NuxtLink to="/companies/new" class="btn btn-sm btn-primary">+ Nueva empresa</NuxtLink>
+      </div>
     </header>
 
     <div v-if="error" class="alert alert-error">No se pudieron cargar las empresas.</div>
