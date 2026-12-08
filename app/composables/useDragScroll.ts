@@ -86,42 +86,60 @@ export function useDragScroll(target: Readonly<Ref<HTMLElement | undefined>>) {
   }
 
   let resizeObserver: ResizeObserver | undefined
+  let mutationObserver: MutationObserver | undefined
+
+  /** Observa el contenedor y sus columnas: cambia con la ventana, las etapas y las contraídas. */
+  function observeChildren(el: HTMLElement) {
+    resizeObserver?.disconnect()
+    resizeObserver = new ResizeObserver(updateOverflow)
+    resizeObserver.observe(el)
+    Array.from(el.children).forEach((child) => resizeObserver!.observe(child))
+  }
+
+  function attach(el: HTMLElement) {
+    el.addEventListener('pointerdown', onPointerDown)
+    el.addEventListener('pointermove', onPointerMove)
+    el.addEventListener('pointerup', onPointerUp)
+    el.addEventListener('pointercancel', onPointerUp)
+    el.addEventListener('click', onClickCapture, true)
+    observeChildren(el)
+    mutationObserver = new MutationObserver(() => {
+      observeChildren(el)
+      updateOverflow()
+    })
+    mutationObserver.observe(el, { childList: true })
+    updateOverflow()
+  }
+
+  function detach(el: HTMLElement) {
+    el.removeEventListener('pointerdown', onPointerDown)
+    el.removeEventListener('pointermove', onPointerMove)
+    el.removeEventListener('pointerup', onPointerUp)
+    el.removeEventListener('pointercancel', onPointerUp)
+    el.removeEventListener('click', onClickCapture, true)
+    resizeObserver?.disconnect()
+    mutationObserver?.disconnect()
+  }
 
   onMounted(() => {
     window.addEventListener('keydown', onKeydown)
     window.addEventListener('keyup', onKeyup)
     window.addEventListener('blur', reset)
     document.addEventListener('visibilitychange', onVisibility)
-
-    const el = target.value
-    if (!el) return
-    el.addEventListener('pointerdown', onPointerDown)
-    el.addEventListener('pointermove', onPointerMove)
-    el.addEventListener('pointerup', onPointerUp)
-    el.addEventListener('pointercancel', onPointerUp)
-    el.addEventListener('click', onClickCapture, true)
-
-    // Observa el contenedor y sus columnas: cambia con el tamaño de ventana y la cantidad de etapas
-    resizeObserver = new ResizeObserver(updateOverflow)
-    resizeObserver.observe(el)
-    Array.from(el.children).forEach((child) => resizeObserver!.observe(child))
-    updateOverflow()
   })
+
+  // El elemento puede llegar después del montaje (p. ej. el viewport expuesto por un hijo)
+  watch(target, (el, prev) => {
+    if (prev) detach(prev)
+    if (el) attach(el)
+  }, { flush: 'post' })
 
   onBeforeUnmount(() => {
     window.removeEventListener('keydown', onKeydown)
     window.removeEventListener('keyup', onKeyup)
     window.removeEventListener('blur', reset)
     document.removeEventListener('visibilitychange', onVisibility)
-    resizeObserver?.disconnect()
-
-    const el = target.value
-    if (!el) return
-    el.removeEventListener('pointerdown', onPointerDown)
-    el.removeEventListener('pointermove', onPointerMove)
-    el.removeEventListener('pointerup', onPointerUp)
-    el.removeEventListener('pointercancel', onPointerUp)
-    el.removeEventListener('click', onClickCapture, true)
+    if (target.value) detach(target.value)
   })
 
   return { spaceHeld, panning, overflowing }

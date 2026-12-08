@@ -94,11 +94,10 @@ Estado al 2026-12-08:
 | C | ✅ | `shared/utils/filters.ts`, `AppFilterBar`, `AppListToolbar`, `useListFilters`. Contactos, Empresas y Deals (tablero y lista). |
 | D | ✅ | Tabla `saved_views` (migración `0012`), `/api/views`, `/api/me`, `shared/utils/views.ts`, `AppViewDialog`, sección Vistas del panel. Etapa se filtra por nombre (sirve en todos los pipelines). |
 | E | ✅ | `AppScrollArea` en el tablero (horizontal arriba) y en cada columna. |
-| F | ✅ | `/demo/pipeline` con Compacta, Carriles y Enfocada. |
+| F | ✅ | `/demo/pipeline` con Compacta, Carriles y Enfocada. Elegida **Carriles** para `DealKanban` (a todo el ancho, carriles de 17,5rem), más las franjas contraídas de Enfocada sin repartir el ancho: Ganado, Perdido y las vacías al cargar empiezan contraídas; clic las abre o cierra (cookie `board-collapsed`) y se les pueden soltar deals. |
 
 ### Pendiente o a decidir
 
-- Elegir una variante del tablero (Fase F) para llevarla a `DealKanban`.
 - Las vistas guardan solo filtros; columnas y orden siguen siendo preferencia de cada listado.
 - Contadores por vista en el panel (cuántos resultados tiene cada una): requieren cargar los listados en el sidebar.
 - "Sin cambios en 7 días" usa `updatedAt` del deal (no las notas).
