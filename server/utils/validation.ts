@@ -75,6 +75,9 @@ export const companySchema = z.object({
   name: z.string().trim().min(1, 'El nombre es obligatorio').max(200),
   website: optionalText(500),
   industry: optionalText(100),
+  email: optionalEmail,
+  phone: optionalText(50),
+  address: optionalText(500),
 })
 export const companyUpdateSchema = companySchema.partial()
 

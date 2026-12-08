@@ -5,6 +5,9 @@ export interface Company {
   name: string
   website: string | null
   industry: string | null
+  email: string | null
+  phone: string | null
+  address: string | null
   createdAt: string
 }
 

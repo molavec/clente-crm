@@ -13,6 +13,9 @@ export const companies = pgTable('companies', {
   name: text('name').notNull(),
   website: text('website'),
   industry: text('industry'),
+  email: text('email'),
+  phone: text('phone'),
+  address: text('address'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
   // Unicidad sin distinguir mayúsculas: "Acme" y "acme" son la misma empresa
