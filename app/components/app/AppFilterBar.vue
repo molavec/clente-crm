@@ -13,6 +13,8 @@ const props = defineProps<{
   fields: Record<string, FilterField<never>>
   /** Opciones de los campos dinámicos (etapas, usuarios). */
   options?: Partial<Record<'stages' | 'users', FilterOption[]>>
+  /** El editor se abre como una fila más debajo de los chips, en vez de un popup. */
+  inline?: boolean
 }>()
 
 const rules = defineModel<FilterRule[]>({ required: true })
@@ -115,7 +117,7 @@ const handleRemove = (index: number) => {
 </script>
 
 <template>
-  <div ref="rootRef" class="filter-bar">
+  <div ref="rootRef" class="filter-bar" :class="{ 'is-inline': inline }">
     <div v-for="(rule, i) in rules" :key="i" class="chip" :class="{ 'is-editing': editing === i }">
       <button type="button" class="chip-text" @click="openEditor(i)">{{ describe(rule) }}</button>
       <button type="button" class="chip-remove" :aria-label="`Quitar filtro ${describe(rule)}`" @click="handleRemove(i)">×</button>
@@ -236,5 +238,25 @@ const handleRemove = (index: number) => {
   flex-basis: 100%;
   justify-content: flex-end;
   gap: 0.375rem;
+}
+
+/* Editor en línea: ocupa una fila propia dentro del contenedor, sin flotar */
+.is-inline .editor {
+  position: static;
+  flex-basis: 100%;
+  width: auto;
+  max-width: none;
+  margin-top: 0.25rem;
+  padding: 0.75rem 0 0;
+  border: 0;
+  border-top: 1px dashed color-mix(in oklab, var(--color-base-content) 15%, transparent);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.is-inline .editor-actions {
+  flex-basis: auto;
+  margin-left: auto;
 }
 </style>

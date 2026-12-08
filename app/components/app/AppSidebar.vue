@@ -65,8 +65,6 @@ const activePipelineId = computed(() => {
   return null
 })
 
-const activePipeline = computed(() => pipelines.value.find((p) => p.id === activePipelineId.value) ?? null)
-
 const filteredPipelines = computed(() => {
   const q = query.value.trim().toLowerCase()
   return pipelines.value
@@ -75,15 +73,6 @@ const filteredPipelines = computed(() => {
 })
 
 const maxOpenValue = computed(() => Math.max(1, ...pipelines.value.map((p) => p.openValue)))
-
-/** Cifras del pie: las del pipeline abierto o, si no hay, las de todos. */
-const summary = computed(() => {
-  if (activePipeline.value) return { ...activePipeline.value, label: activePipeline.value.name }
-  return pipelines.value.reduce(
-    (acc, p) => ({ ...acc, openValue: acc.openValue + p.openValue, openCount: acc.openCount + p.openCount, wonCount: acc.wonCount + p.wonCount }),
-    { label: 'Todos los pipelines', openValue: 0, openCount: 0, wonCount: 0 },
-  )
-})
 
 /** Vistas de la sección: las por defecto primero (no editables) y luego las propias. */
 const sectionViews = computed(() => [...DEFAULT_VIEWS[section.value], ...savedViews.value.filter((v) => v.resource === section.value)])
@@ -275,17 +264,6 @@ const handleNewPipeline = async () => {
           </ul>
         </section>
 
-        <template v-if="section === 'deals'">
-          <!-- Resumen -->
-          <footer class="summary">
-            <p class="summary-label">{{ summary.label }}</p>
-            <p class="summary-value" :title="formatMoney(summary.openValue)">{{ formatCompactMoney(summary.openValue) }}</p>
-            <p class="summary-sub">
-              {{ summary.openCount }} {{ summary.openCount === 1 ? 'deal abierto' : 'deals abiertos' }}
-              · {{ summary.wonCount }} {{ summary.wonCount === 1 ? 'ganado' : 'ganados' }}
-            </p>
-          </footer>
-        </template>
       </div>
     </aside>
   </div>
@@ -612,38 +590,6 @@ const handleNewPipeline = async () => {
 .view-item:hover .view-actions,
 .view-actions:focus-within {
   opacity: 1;
-}
-
-/* Resumen al pie del panel */
-.summary {
-  margin-top: auto;
-  padding: 1rem;
-  border-radius: var(--radius-box);
-  background:
-    radial-gradient(12rem 6rem at 100% 0%, color-mix(in oklab, var(--color-primary) 22%, transparent), transparent 70%),
-    var(--color-base-200);
-}
-
-.summary-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.75rem;
-  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
-}
-
-.summary-value {
-  margin-top: 0.125rem;
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-.summary-sub {
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
 }
 
 /* Móvil (drawer): el panel siempre visible y sin botones para ocultarlo */
