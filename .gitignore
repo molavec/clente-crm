@@ -25,3 +25,6 @@ logs
 
 # Metadatos de Windows (WSL)
 *:Zone.Identifier
+
+# Material de referencia local
+docs/examples/
