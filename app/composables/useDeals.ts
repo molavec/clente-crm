@@ -31,16 +31,23 @@ export const useStages = (pipelineId: MaybeRefOrGetter<string | undefined> = und
 /** Personas que pueden ser responsables de un deal. */
 export const useUsers = () => useFetch<UserRef[]>('/api/users', { default: () => [] })
 
+/** Tras crear, editar, mover o borrar un deal cambian las cifras de los pipelines del menú lateral. */
+const withPipelineRefresh = async <T>(request: Promise<T>) => {
+  const result = await request
+  refreshPipelineList()
+  return result
+}
+
 /**
  * Acciones sobre deals.
  * 'as string': Nitro confunde /api/deals/${id} con /api/deals/move (solo PATCH) al tipar la respuesta.
  */
 export const useDeals = () => ({
-  create: (body: Payload) => $fetch<BoardDeal>('/api/deals', { method: 'POST', body }),
-  update: (id: string, body: Payload) => $fetch(`/api/deals/${id}` as string, { method: 'PATCH', body }),
-  remove: (id: string) => $fetch(`/api/deals/${id}` as string, { method: 'DELETE' }),
+  create: (body: Payload) => withPipelineRefresh($fetch<BoardDeal>('/api/deals', { method: 'POST', body })),
+  update: (id: string, body: Payload) => withPipelineRefresh($fetch(`/api/deals/${id}` as string, { method: 'PATCH', body })),
+  remove: (id: string) => withPipelineRefresh($fetch(`/api/deals/${id}` as string, { method: 'DELETE' })),
   move: (dealId: string, stageId: string, position?: number) =>
-    $fetch('/api/deals/move', { method: 'PATCH', body: { dealId, stageId, position } }),
+    withPipelineRefresh($fetch('/api/deals/move', { method: 'PATCH', body: { dealId, stageId, position } })),
   addContact: (dealId: string, contactId: string) =>
     $fetch(`/api/deals/${dealId}/contacts`, { method: 'POST', body: { contactId } }),
   removeContact: (dealId: string, contactId: string) =>

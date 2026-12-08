@@ -132,6 +132,10 @@ export interface PipelineRow {
   name: string
   order: number
   dealCount: number
+  /** Deals en etapas abiertas (sin outcome) y la suma de su valor. */
+  openCount: number
+  openValue: number
+  wonCount: number
 }
 
 export interface PipelineStage extends Stage {

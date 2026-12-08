@@ -3,7 +3,7 @@
   themes: crm-light --default, crm-dark --prefersdark;
 }
 
-/* Tema claro: acentos del demo "híbrida" ajustados para contraste sobre blanco */
+/* Tema claro "Verde Nuxt" (app/pages/demo/colors/verde.vue): verde algo más oscuro para contrastar sobre blanco */
 @plugin "daisyui/theme" {
   name: "crm-light";
   default: true;
@@ -11,24 +11,24 @@
   color-scheme: light;
 
   --color-base-100: #ffffff;
-  --color-base-200: #f6f6f9;
-  --color-base-300: #e4e4ea;
-  --color-base-content: #18181f;
-  --color-primary: #7c3aed;
-  --color-primary-content: #ffffff;
-  --color-secondary: #6d28d9;
-  --color-secondary-content: #ffffff;
-  --color-accent: #059669;
+  --color-base-200: #f8fafc;
+  --color-base-300: #e2e8f0;
+  --color-base-content: #020420;
+  --color-primary: #00c16a;
+  --color-primary-content: #020420;
+  --color-secondary: #1e293b;
+  --color-secondary-content: #f8fafc;
+  --color-accent: #3b82f6;
   --color-accent-content: #ffffff;
-  --color-neutral: #27272f;
-  --color-neutral-content: #ededf2;
-  --color-info: #2563eb;
+  --color-neutral: #020420;
+  --color-neutral-content: #e2e8f0;
+  --color-info: #3b82f6;
   --color-info-content: #ffffff;
-  --color-success: #059669;
-  --color-success-content: #ffffff;
-  --color-warning: #d97706;
-  --color-warning-content: #ffffff;
-  --color-error: #dc2626;
+  --color-success: #00c16a;
+  --color-success-content: #020420;
+  --color-warning: #f59e0b;
+  --color-warning-content: #020420;
+  --color-error: #ef4444;
   --color-error-content: #ffffff;
 
   --radius-selector: 2rem;
@@ -41,33 +41,33 @@
   --noise: 0;
 }
 
-/* Tema oscuro: tomado de app/pages/demo/deal/hibrida.vue (violeta + verde) */
+/* Tema oscuro "Verde Nuxt" (app/pages/demo/colors/verde.vue): verde #00DC82 sobre azul noche #020420 */
 @plugin "daisyui/theme" {
   name: "crm-dark";
   default: false;
   prefersdark: true;
   color-scheme: dark;
 
-  --color-base-100: #15151b;
-  --color-base-200: #0b0b0f;
-  --color-base-300: #26262f;
-  --color-base-content: #ededf2;
-  --color-primary: #a78bfa;
-  --color-primary-content: #1e1336;
-  --color-secondary: #6d28d9;
-  --color-secondary-content: #ffffff;
-  --color-accent: #34d399;
-  --color-accent-content: #052e1f;
-  --color-neutral: #1c1c24;
-  --color-neutral-content: #ededf2;
+  --color-base-100: #0a0f2c;
+  --color-base-200: #020420;
+  --color-base-300: #1c2442;
+  --color-base-content: #f1f5f9;
+  --color-primary: #00dc82;
+  --color-primary-content: #020420;
+  --color-secondary: #cbd5e1;
+  --color-secondary-content: #020420;
+  --color-accent: #60a5fa;
+  --color-accent-content: #020420;
+  --color-neutral: #000212;
+  --color-neutral-content: #e2e8f0;
   --color-info: #60a5fa;
-  --color-info-content: #0b1a33;
-  --color-success: #34d399;
-  --color-success-content: #052e1f;
+  --color-info-content: #020420;
+  --color-success: #00dc82;
+  --color-success-content: #020420;
   --color-warning: #fbbf24;
-  --color-warning-content: #2e1f05;
+  --color-warning-content: #020420;
   --color-error: #f87171;
-  --color-error-content: #2e0b0b;
+  --color-error-content: #020420;
 
   --radius-selector: 2rem;
   --radius-field: 0.5rem;
@@ -153,4 +153,13 @@
   outline: none;
   border-color: var(--input-color, var(--color-primary));
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--input-color, var(--color-primary)) 15%, transparent);
+}
+
+/*
+ * Nuxt DevTools (solo en desarrollo) agrega <devframes-onboard> como elemento inline
+ * al final del <body>: su línea de texto vacía suma ~24px y genera scroll en toda la página.
+ * Fixed lo saca del flujo; su contenido (shadow DOM) se posiciona por su cuenta.
+ */
+devframes-onboard {
+  position: fixed;
 }

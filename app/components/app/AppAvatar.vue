@@ -84,7 +84,8 @@ const text = computed(() => initials(props.name))
 }
 
 .gradient {
-  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-  color: #fff;
+  /* Verde → azul: ambos claros, así el texto oscuro (primary-content) contrasta en los dos temas */
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  color: var(--color-primary-content);
 }
 </style>

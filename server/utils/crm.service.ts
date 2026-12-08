@@ -52,7 +52,10 @@ export async function getBoardData(pipelineId?: string) {
   }))
 }
 
-/** Pipelines en orden, con la cantidad de deals de cada uno. */
+/**
+ * Pipelines en orden, con la cantidad de deals de cada uno y las cifras de los
+ * abiertos (los de etapas sin outcome) y los ganados.
+ */
 export async function listPipelines() {
   return useDb()
     .select({
@@ -60,6 +63,10 @@ export async function listPipelines() {
       name: pipelines.name,
       order: pipelines.order,
       dealCount: sql<number>`count(${deals.id})::int`,
+      openCount: sql<number>`(count(${deals.id}) filter (where ${stages.outcome} is null))::int`,
+      // float8 y no int: la suma puede pasar el máximo de int4 (y bigint llega como string)
+      openValue: sql<number>`coalesce(sum(${deals.value}) filter (where ${stages.outcome} is null), 0)::float8`,
+      wonCount: sql<number>`(count(${deals.id}) filter (where ${stages.outcome} = 'won'))::int`,
     })
     .from(pipelines)
     .leftJoin(stages, eq(stages.pipelineId, pipelines.id))
