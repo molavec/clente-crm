@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
-import { pgTable, uuid, text, integer, doublePrecision, timestamp, boolean, index, uniqueIndex, check } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, integer, doublePrecision, timestamp, boolean, jsonb, index, uniqueIndex, check } from 'drizzle-orm/pg-core'
+import type { ContactValue } from '../../shared/types/crm'
 
 export const stages = pgTable('stages', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -13,8 +14,12 @@ export const companies = pgTable('companies', {
   name: text('name').notNull(),
   website: text('website'),
   industry: text('industry'),
-  email: text('email'),
-  phone: text('phone'),
+  // Varios correos y teléfonos (sin tipo); el primero de cada lista es el principal
+  emails: text('emails').array().default(sql`'{}'::text[]`).notNull(),
+  phones: text('phones').array().default(sql`'{}'::text[]`).notNull(),
+  // Principales derivados (solo lectura)
+  email: text('email').generatedAlwaysAs(sql`emails[1]`),
+  phone: text('phone').generatedAlwaysAs(sql`phones[1]`),
   address: text('address'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
@@ -24,9 +29,17 @@ export const companies = pgTable('companies', {
 
 export const contacts = pgTable('contacts', {
   id: uuid('id').defaultRandom().primaryKey(),
-  name: text('name').notNull(),
-  email: text('email'),
-  phone: text('phone'),
+  firstName: text('first_name').notNull(),
+  lastName: text('last_name'),
+  // Nombre completo derivado (solo lectura): se usa para mostrar, ordenar y buscar
+  name: text('name').generatedAlwaysAs(sql`first_name || coalesce(' ' || last_name, '')`).notNull(),
+  // Varios correos y teléfonos con etiqueta; el primero de cada lista es el principal
+  emails: jsonb('emails').$type<ContactValue[]>().default(sql`'[]'::jsonb`).notNull(),
+  phones: jsonb('phones').$type<ContactValue[]>().default(sql`'[]'::jsonb`).notNull(),
+  // Principales derivados (solo lectura), para listas, tarjetas y enlaces rápidos
+  email: text('email').generatedAlwaysAs(sql`emails -> 0 ->> 'value'`),
+  phone: text('phone').generatedAlwaysAs(sql`phones -> 0 ->> 'value'`),
+  role: text('role'),
   companyId: uuid('company_id').references(() => companies.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [

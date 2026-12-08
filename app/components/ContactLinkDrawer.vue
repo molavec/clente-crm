@@ -31,15 +31,14 @@ watch(() => props.open, async (open) => {
 
 const norm = (v: string | null | undefined) => (v ?? '').toLowerCase().replace(/\s+/g, '')
 
-// Cada campo escrito acota la lista: nombre y email por "contiene", teléfono sin espacios
+// Cada campo escrito acota la lista: nombre por palabras (sin tildes), email por "contiene", teléfono sin espacios
 const results = computed(() => {
-  const name = form.name.trim().toLowerCase()
   const email = form.email.trim().toLowerCase()
   const phone = norm(form.phone)
   return contacts.value.filter((c) =>
-    (!name || c.name.toLowerCase().includes(name))
-    && (!email || (c.email ?? '').toLowerCase().includes(email))
-    && (!phone || norm(c.phone).includes(phone)),
+    matchesSearch(form.name, [c.name])
+    && (!email || c.emails.some((e) => e.value.toLowerCase().includes(email)))
+    && (!phone || c.phones.some((p) => norm(p.value).includes(phone))),
   )
 })
 
@@ -49,7 +48,12 @@ async function create() {
   try {
     const contact = await $fetch<Contact>('/api/contacts', {
       method: 'POST',
-      body: { ...form, companyId: props.companyId },
+      body: {
+        ...splitFullName(form.name),
+        emails: [{ value: form.email, label: DEFAULT_LABEL.email }],
+        phones: [{ value: form.phone, label: DEFAULT_LABEL.phone }],
+        companyId: props.companyId,
+      },
     })
     toast.success(`Contacto "${contact.name}" creado`)
     emit('linked')
@@ -109,8 +113,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <!-- Nuevo contacto: lo escrito también filtra la lista de abajo -->
         <form class="flex flex-col gap-3" @submit.prevent="create">
           <label class="flex flex-col gap-1">
-            <span class="text-sm opacity-70">Nombre *</span>
-            <input ref="nameInput" v-model="form.name" class="input w-full" required maxlength="200" placeholder="Nombre del contacto">
+            <span class="text-sm opacity-70">Nombre completo *</span>
+            <input ref="nameInput" v-model="form.name" class="input w-full" required maxlength="200" placeholder="Nombre y apellidos">
           </label>
           <div class="grid grid-cols-2 gap-3">
             <label class="flex flex-col gap-1">

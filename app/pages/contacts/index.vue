@@ -5,11 +5,8 @@ const search = ref('')
 const { data: contacts, error } = await useFetch<ContactRow[]>('/api/contacts', { default: () => [] })
 
 const filtered = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) return contacts.value
-  return contacts.value.filter((c) =>
-    [c.name, c.email, c.phone, c.company?.name].some((v) => v?.toLowerCase().includes(q)),
-  )
+  // Por palabras, sin importar mayúsculas, tildes ni orden ("perez jose" → José Pérez)
+  return contacts.value.filter((c) => matchesSearch(search.value, [c.name, ...c.emails.map((e) => e.value), ...c.phones.map((p) => p.value), c.company?.name]))
 })
 </script>
 
@@ -41,8 +38,14 @@ const filtered = computed(() => {
             <td class="font-medium">
               <NuxtLink :to="`/contacts/${contact.id}`" class="link link-hover">{{ contact.name }}</NuxtLink>
             </td>
-            <td>{{ contact.email ?? '—' }}</td>
-            <td>{{ contact.phone ?? '—' }}</td>
+            <td>
+              {{ contact.email ?? '—' }}
+              <span v-if="contact.emails.length > 1" class="badge badge-xs badge-ghost" :title="contact.emails.slice(1).map((e) => e.value).join('\n')">+{{ contact.emails.length - 1 }}</span>
+            </td>
+            <td>
+              {{ contact.phone ?? '—' }}
+              <span v-if="contact.phones.length > 1" class="badge badge-xs badge-ghost" :title="contact.phones.slice(1).map((p) => p.value).join('\n')">+{{ contact.phones.length - 1 }}</span>
+            </td>
             <td>
               <NuxtLink v-if="contact.company" :to="`/companies/${contact.company.id}`" class="link link-hover">
                 {{ contact.company.name }}

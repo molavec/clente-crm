@@ -5,17 +5,35 @@ export interface Company {
   name: string
   website: string | null
   industry: string | null
+  emails: string[]
+  phones: string[]
+  /** Correo principal (columna generada: el primero de emails). */
   email: string | null
+  /** Teléfono principal (columna generada: el primero de phones). */
   phone: string | null
   address: string | null
   createdAt: string
 }
 
+/** Un correo o teléfono de un contacto, con su etiqueta (ver CONTACT_LABELS). */
+export interface ContactValue {
+  value: string
+  label: string
+}
+
 export interface Contact {
   id: string
+  firstName: string
+  lastName: string | null
+  /** Nombre completo (columna generada: firstName + lastName). */
   name: string
+  emails: ContactValue[]
+  phones: ContactValue[]
+  /** Correo principal (columna generada: el primero de emails). */
   email: string | null
+  /** Teléfono principal (columna generada: el primero de phones). */
   phone: string | null
+  role: string | null
   companyId: string | null
   createdAt: string
 }
@@ -44,6 +62,8 @@ export interface BoardStage {
 export interface ContactRow {
   id: string
   name: string
+  emails: ContactValue[]
+  phones: ContactValue[]
   email: string | null
   phone: string | null
   createdAt: string

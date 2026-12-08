@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ContactFormValue } from '~/components/ContactForm.vue'
+
 useHead({ title: 'Nuevo contacto' })
 
 const route = useRoute()
@@ -9,7 +11,7 @@ const saving = ref(false)
 const companyId = typeof route.query.companyId === 'string' ? route.query.companyId : null
 const backTo = companyId ? `/companies/${companyId}` : '/contacts'
 
-async function create(value: { name: string, email: string, phone: string, companyId: string | null }) {
+async function create(value: ContactFormValue) {
   saving.value = true
   try {
     const contact = await $fetch<Contact>('/api/contacts', { method: 'POST', body: value })

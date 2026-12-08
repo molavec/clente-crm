@@ -82,7 +82,7 @@ const canSubmit = computed(() =>
       </select>
 
       <div v-if="form.contactMode === 'new'" class="new-contact">
-        <input v-model="form.contactName" class="input w-full" placeholder="Nombre *" maxlength="200" required>
+        <input v-model="form.contactName" class="input w-full" placeholder="Nombre y apellidos *" maxlength="200" required>
         <div class="row">
           <input v-model="form.contactEmail" type="email" class="input w-full" placeholder="Email">
           <input v-model="form.company" class="input w-full" placeholder="Empresa (se reutiliza si existe)">

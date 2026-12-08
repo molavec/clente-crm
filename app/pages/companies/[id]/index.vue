@@ -8,10 +8,12 @@ const { data: company, error, refresh } = await useFetch<CompanyDetail>(() => `/
 
 useHead({ title: () => company.value?.name ?? 'Empresa' })
 
-// Guarda un campo desde la edición en línea; relanza el error para que el campo siga abierto
-async function saveField(field: 'name' | 'website' | 'industry' | 'email' | 'phone' | 'address', value: string | null) {
+type CompanyField = 'name' | 'website' | 'industry' | 'address'
+
+// Guarda campos desde la edición en línea; relanza el error para que el campo siga abierto
+async function saveFields(body: Partial<Record<CompanyField, string | null>> | { emails: string[] } | { phones: string[] }) {
   try {
-    await $fetch(`/api/companies/${id.value}`, { method: 'PATCH', body: { [field]: value } })
+    await $fetch(`/api/companies/${id.value}`, { method: 'PATCH', body })
     await refresh()
     toast.success('Empresa actualizada')
   } catch (e) {
@@ -19,6 +21,8 @@ async function saveField(field: 'name' | 'website' | 'industry' | 'email' | 'pho
     throw e
   }
 }
+
+const saveField = (field: CompanyField, value: string | null) => saveFields({ [field]: value })
 
 const linkOpen = ref(false)
 
@@ -72,7 +76,7 @@ async function remove() {
 
 <template>
   <div>
-    <AppBreadcrumbs :items="[{ label: 'Empresas', to: '/companies' }, { label: company?.name ?? '…' }]" />
+    <AppBreadcrumbs v-if="error" :items="[{ label: 'Empresas', to: '/companies' }, { label: company?.name ?? '…' }]" />
 
     <div v-if="error" class="alert alert-error">
       {{ error.statusCode === 404 ? 'La empresa no existe.' : 'No se pudo cargar la empresa.' }}
@@ -82,6 +86,7 @@ async function remove() {
       <!-- Encabezado como en deal: nombre + cifras, luego datos clave + acciones -->
       <header class="card bg-base-100 mb-3.5">
         <div class="card-body head">
+          <AppBreadcrumbs class="crumbs-in" :items="[{ label: 'Empresas', to: '/companies' }, { label: company?.name ?? '…' }]" />
           <div class="row">
             <h1>
               <InlineField :value="company.name" required input-class="input-lg text-2xl font-bold" :save="(v) => saveField('name', v)" />
@@ -113,7 +118,7 @@ async function remove() {
             </p>
             <div class="flex flex-wrap gap-2">
               <a v-if="company.email" :href="`mailto:${company.email}`" class="btn btn-sm">Email</a>
-              <a v-if="company.phone" :href="`tel:${company.phone}`" class="btn btn-sm">Llamar</a>
+              <a v-if="company.phone" :href="`tel:${phoneDigits(company.phone)}`" class="btn btn-sm">Llamar</a>
               <button class="btn btn-sm btn-ghost text-error" @click="remove">Eliminar</button>
             </div>
           </div>
@@ -132,16 +137,10 @@ async function remove() {
                   <InlineField :value="company.website" type="url" placeholder="Agregar sitio web" :save="(v) => saveField('website', v)" />
                   <a v-if="company.website" :href="company.website" target="_blank" rel="noopener" class="link text-xs opacity-60 shrink-0" title="Abrir sitio">↗</a>
                 </dd>
-                <dt>Correo</dt>
-                <dd class="flex items-center gap-2 min-w-0">
-                  <InlineField :value="company.email" type="email" placeholder="Agregar correo" :save="(v) => saveField('email', v)" />
-                  <a v-if="company.email" :href="`mailto:${company.email}`" class="link text-xs opacity-60 shrink-0" title="Enviar correo">✉</a>
-                </dd>
-                <dt>Teléfono</dt>
-                <dd class="flex items-center gap-2 min-w-0">
-                  <InlineField :value="company.phone" type="tel" placeholder="Agregar teléfono" :save="(v) => saveField('phone', v)" />
-                  <a v-if="company.phone" :href="`tel:${company.phone}`" class="link text-xs opacity-60 shrink-0" title="Llamar">☎</a>
-                </dd>
+                <dt>Correos</dt>
+                <dd><ContactValuesField kind="email" :typed="false" :values="company.emails" :save="(emails) => saveFields({ emails })" /></dd>
+                <dt>Teléfonos</dt>
+                <dd><ContactValuesField kind="phone" :typed="false" :values="company.phones" :save="(phones) => saveFields({ phones })" /></dd>
                 <dt>Dirección</dt>
                 <dd><InlineField :value="company.address" placeholder="Agregar dirección" :save="(v) => saveField('address', v)" /></dd>
                 <dt>Creada</dt>
@@ -216,6 +215,12 @@ async function remove() {
 </template>
 
 <style scoped>
+/* Migas dentro del encabezado: sin el aire que traen por defecto */
+.head .crumbs-in {
+  margin: -0.5rem 0 0.25rem;
+  padding-block: 0;
+}
+
 .head {
   padding: 1.75rem;
 }

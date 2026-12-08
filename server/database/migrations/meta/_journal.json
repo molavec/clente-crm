@@ -22,6 +22,34 @@
       "when": 1796729738530,
       "tag": "0002_spooky_fat_cobra",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796731254300,
+      "tag": "0003_spooky_satana",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796732159060,
+      "tag": "0004_even_ink",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796732538040,
+      "tag": "0005_romantic_kabuki",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796733820440,
+      "tag": "0006_curved_captain_cross",
+      "breakpoints": true
     }
   ]
 }

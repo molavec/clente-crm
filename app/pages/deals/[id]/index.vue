@@ -17,7 +17,6 @@ const placeholder = {
   owner: 'Sofía Herrera',
   source: 'Evento',
   tags: ['Infraestructura', 'Q1'],
-  contactRole: 'CTO',
   companySize: '500–1000',
 }
 
@@ -68,7 +67,7 @@ async function remove() {
 
 <template>
   <div>
-    <AppBreadcrumbs :items="[{ label: 'Pipeline principal', to: '/deals' }, { label: deal?.title ?? '…' }]" />
+    <AppBreadcrumbs v-if="error" :items="[{ label: 'Pipeline principal', to: '/deals' }, { label: deal?.title ?? '…' }]" />
 
     <div v-if="error" class="alert alert-error">
       {{ error.statusCode === 404 ? 'El deal no existe.' : 'No se pudo cargar el deal.' }}
@@ -78,6 +77,7 @@ async function remove() {
       <!-- Encabezado: nombre + cifras, empresa + acciones, barra de etapas -->
       <header class="card bg-base-100">
         <div class="card-body head">
+          <AppBreadcrumbs class="crumbs-in" :items="[{ label: 'Pipeline principal', to: '/deals' }, { label: deal?.title ?? '…' }]" />
           <div class="row">
             <h1>{{ deal.title }}</h1>
             <dl class="figures">
@@ -141,7 +141,7 @@ async function remove() {
                   </div>
                   <div>
                     <NuxtLink :to="`/contacts/${deal.contact.id}`" class="font-semibold link link-hover">{{ deal.contact.name }}</NuxtLink>
-                    <p class="muted">{{ placeholder.contactRole }}</p>
+                    <p v-if="deal.contact.role" class="muted">{{ deal.contact.role }}</p>
                   </div>
                 </div>
                 <div class="flex gap-2 mt-4 mb-3">
@@ -202,6 +202,12 @@ async function remove() {
 </template>
 
 <style scoped>
+/* Migas dentro del encabezado: sin el aire que traen por defecto */
+.head .crumbs-in {
+  margin: -0.5rem 0 0.25rem;
+  padding-block: 0;
+}
+
 .shell {
   display: flex;
   flex-direction: column;

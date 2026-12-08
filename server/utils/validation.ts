@@ -13,7 +13,7 @@ export const createDealShape = {
   value: z.number().int().min(0).optional().describe('Valor estimado en moneda local (entero)'),
   stageId: z.uuid().describe('UUID de la etapa inicial'),
   contactId: z.uuid().optional().describe('UUID de un contacto existente (tiene prioridad sobre contactName)'),
-  contactName: z.string().trim().min(1).optional().describe('Nombre de un contacto nuevo, si no se pasa contactId'),
+  contactName: z.string().trim().min(1).optional().describe('Nombre completo de un contacto nuevo, si no se pasa contactId (la primera palabra es el nombre y el resto los apellidos)'),
   contactEmail: z.email().optional().describe('Correo electrónico del contacto nuevo'),
   company: z.string().trim().min(1).optional().describe('Empresa del contacto nuevo (se reutiliza si ya existe, si no se crea)'),
 }
@@ -59,14 +59,52 @@ const optionalText = (max: number) =>
   z.string().trim().max(max).nullable().optional()
     .transform((v) => (v === undefined ? undefined : v || null))
 
-const optionalEmail = z.string().trim().max(320).nullable().optional()
-  .transform((v) => (v === undefined ? undefined : v || null))
-  .refine((v) => v == null || z.email().safeParse(v).success, 'Email inválido')
+const labelEnum = (labels: Record<string, string>) => z.enum(Object.keys(labels) as [string, ...string[]])
 
+const emailValue = z.string().trim().max(320)
+  .refine((v) => v === '' || z.email().safeParse(v).success, 'Email inválido')
+const phoneValue = z.string().trim().max(50)
+  .refine((v) => v === '' || /\d/.test(v), 'Teléfono inválido')
+
+/** Clave para detectar repetidos: correo sin mayúsculas, teléfono por sus dígitos. */
+const dedupeKey = { email: (v: string) => v.toLowerCase(), phone: phoneDigits }
+
+/**
+ * Lista de correos o teléfonos. Descarta los vacíos y los repetidos conservando
+ * el orden: el primero es el principal.
+ */
+function valueList<T>(item: z.ZodType<T>, getValue: (item: T) => string, key: (v: string) => string) {
+  return z.array(item)
+    .max(20, 'Máximo 20 elementos')
+    .transform((list) => {
+      const seen = new Set<string>()
+      return list.filter((entry) => {
+        const value = getValue(entry)
+        if (!value || seen.has(key(value))) return false
+        seen.add(key(value))
+        return true
+      })
+    })
+    .optional()
+}
+
+/** Contactos: { value, label } con tipo (Trabajo, Móvil…). */
+const labeledList = (value: z.ZodType<string>, labels: Record<string, string>, key: (v: string) => string) =>
+  valueList(z.object({ value, label: labelEnum(labels) }), (e) => e.value, key)
+
+/** Empresas: solo los valores, sin tipo. */
+const plainList = (value: z.ZodType<string>, key: (v: string) => string) =>
+  valueList(value, (v) => v, key)
+
+// Nombre y apellidos van separados; `name` (nombre completo) lo genera la base de datos.
+// Se capitalizan si vienen en minúscula ("juan de la fuente" → "Juan" / "de la Fuente").
 export const contactSchema = z.object({
-  name: z.string().trim().min(1, 'El nombre es obligatorio').max(200),
-  email: optionalEmail,
-  phone: optionalText(50),
+  firstName: z.string().trim().min(1, 'El nombre es obligatorio').max(100)
+    .transform((v) => capitalizeName(v)),
+  lastName: optionalText(150).transform((v) => (v ? capitalizeName(v, { atStart: false }) : v)),
+  emails: labeledList(emailValue, EMAIL_LABELS, dedupeKey.email),
+  phones: labeledList(phoneValue, PHONE_LABELS, dedupeKey.phone),
+  role: optionalText(100),
   companyId: z.uuid().nullable().optional(),
 })
 export const contactUpdateSchema = contactSchema.partial()
@@ -75,8 +113,8 @@ export const companySchema = z.object({
   name: z.string().trim().min(1, 'El nombre es obligatorio').max(200),
   website: optionalText(500),
   industry: optionalText(100),
-  email: optionalEmail,
-  phone: optionalText(50),
+  emails: plainList(emailValue, dedupeKey.email),
+  phones: plainList(phoneValue, dedupeKey.phone),
   address: optionalText(500),
 })
 export const companyUpdateSchema = companySchema.partial()

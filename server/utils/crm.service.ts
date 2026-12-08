@@ -80,7 +80,11 @@ export async function createDeal(input: CreateDealInput, source: ActivitySource 
       }
       const [contact] = await db
         .insert(contacts)
-        .values({ name: input.contactName, email: input.contactEmail, companyId })
+        .values({
+          ...capitalizePersonName(splitFullName(input.contactName)),
+          emails: input.contactEmail ? [{ value: input.contactEmail, label: DEFAULT_LABEL.email }] : [],
+          companyId,
+        })
         .returning()
       contactId = contact!.id
     }
@@ -176,6 +180,8 @@ export async function listContacts() {
     .select({
       id: contacts.id,
       name: contacts.name,
+      emails: contacts.emails,
+      phones: contacts.phones,
       email: contacts.email,
       phone: contacts.phone,
       createdAt: contacts.createdAt,
@@ -399,6 +405,7 @@ export async function createCompany(input: CompanyInput) {
 }
 
 export async function updateCompany(id: string, input: CompanyUpdateInput) {
+  assertHasChanges(input)
   try {
     const [company] = await useDb()
       .update(companies)
@@ -427,7 +434,15 @@ export async function createContact(input: ContactInput) {
   return contact!
 }
 
+/** PATCH sin campos: Drizzle fallaría con "No values to set" (500). */
+function assertHasChanges(input: object) {
+  if (Object.values(input).every((v) => v === undefined)) {
+    throw createError({ statusCode: 400, statusMessage: 'No hay campos para actualizar' })
+  }
+}
+
 export async function updateContact(id: string, input: ContactUpdateInput) {
+  assertHasChanges(input)
   await assertCompanyExists(input.companyId)
   const [contact] = await useDb().update(contacts).set(input).where(eq(contacts.id, id)).returning()
   if (!contact) notFound('Contacto', id)

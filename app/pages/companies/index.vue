@@ -5,11 +5,7 @@ const search = ref('')
 const { data: companies, error } = await useFetch<CompanyRow[]>('/api/companies', { default: () => [] })
 
 const filtered = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) return companies.value
-  return companies.value.filter((c) =>
-    [c.name, c.industry, c.website].some((v) => v?.toLowerCase().includes(q)),
-  )
+  return companies.value.filter((c) => matchesSearch(search.value, [c.name, c.industry, c.website]))
 })
 </script>
 
