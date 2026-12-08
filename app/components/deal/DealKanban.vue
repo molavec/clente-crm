@@ -102,6 +102,8 @@ const handleDrop = (evt: SortableEvent, stage: BoardStage) => {
 
   // Actualización optimista; el padre persiste y revierte si falla
   deal.position = position
+  // Al cambiar de etapa el servidor le pone la probabilidad de la etapa (un reordenamiento no la toca)
+  if (deal.stageId !== stage.id) deal.probability = stage.probability
   deal.stageId = stage.id
   emit('move', { deal, stageId: stage.id, position })
 }
@@ -114,6 +116,8 @@ const handleStripDrop = (stage: BoardStage) => {
 
   const position = positionBetween(stage.deals.at(-1)?.position, undefined)
   deal.position = position
+  // Al cambiar de etapa el servidor le pone la probabilidad de la etapa (un reordenamiento no la toca)
+  if (deal.stageId !== stage.id) deal.probability = stage.probability
   deal.stageId = stage.id
   stage.deals.push(deal)
   emit('move', { deal, stageId: stage.id, position })
@@ -163,6 +167,7 @@ const handleToggle = (stage: BoardStage) => {
               <h2>{{ stage.name }}</h2>
             </button>
             <span class="lane-count" :title="`${stage.deals.length} ${stage.deals.length === 1 ? 'deal' : 'deals'}`">{{ stage.deals.length }}</span>
+            <span class="lane-probability" title="Probabilidad de cierre">{{ stage.probability }}%</span>
           </div>
           <div class="lane-share">
             <span class="share-bar"><span :style="{ width: `${(totals.get(stage.id)?.share ?? 0) * 100}%` }" /></span>
@@ -293,6 +298,14 @@ const handleToggle = (stage: BoardStage) => {
   border-radius: inherit;
   background: var(--stage);
   transition: width 300ms ease;
+}
+
+.lane-probability {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
 }
 
 .lane-total {

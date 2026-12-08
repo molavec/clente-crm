@@ -80,7 +80,7 @@ const colors = computed(() => stageColors(props.stages))
   height: 0.3125rem;
   border-radius: 9999px;
   background: var(--color-base-300);
-  transition: background 250ms ease, box-shadow 250ms ease;
+  transition: background 250ms ease;
 }
 
 /* Las etapas de cierre se distinguen aunque no estén activas */
@@ -100,7 +100,6 @@ const colors = computed(() => stageColors(props.stages))
 
 .stepper .current .bar {
   background: var(--stage-color);
-  box-shadow: 0 0 12px color-mix(in oklab, var(--stage-color) 60%, transparent);
 }
 
 .label {
@@ -132,10 +131,6 @@ const colors = computed(() => stageColors(props.stages))
 
 .compact .bar {
   height: 0.25rem;
-}
-
-.compact .current .bar {
-  box-shadow: 0 0 10px color-mix(in oklab, var(--stage-color) 60%, transparent);
 }
 
 .compact .label {
