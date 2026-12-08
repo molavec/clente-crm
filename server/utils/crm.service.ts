@@ -274,7 +274,22 @@ export async function getCompany(id: string) {
     .groupBy(contacts.id)
     .orderBy(asc(contacts.name))
 
-  return { ...company, contacts: companyContacts }
+  // Deals de la empresa: los de sus contactos (un deal no tiene empresa propia)
+  const companyDeals = await db
+    .select({
+      id: deals.id,
+      title: deals.title,
+      value: deals.value,
+      stage: { id: stages.id, name: stages.name, color: stages.color },
+      contact: { id: contacts.id, name: contacts.name },
+    })
+    .from(deals)
+    .innerJoin(contacts, eq(deals.contactId, contacts.id))
+    .innerJoin(stages, eq(deals.stageId, stages.id))
+    .where(eq(contacts.companyId, id))
+    .orderBy(asc(stages.order), asc(deals.position))
+
+  return { ...company, contacts: companyContacts, deals: companyDeals }
 }
 
 // ─── Notas ──────────────────────────────────────────────────────────────────

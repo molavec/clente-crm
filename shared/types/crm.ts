@@ -88,6 +88,7 @@ export interface ContactDetail extends Contact {
 
 export interface CompanyDetail extends Company {
   contacts: { id: string, name: string, email: string | null, phone: string | null, dealCount: number }[]
+  deals: { id: string, title: string, value: number, stage: StageRef, contact: { id: string, name: string } }[]
 }
 
 export interface Activity {

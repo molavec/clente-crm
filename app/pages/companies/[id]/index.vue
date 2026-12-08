@@ -20,6 +20,16 @@ async function saveField(field: 'name' | 'website' | 'industry' | 'email' | 'pho
   }
 }
 
+const linkOpen = ref(false)
+
+const dealCount = computed(() => company.value?.deals.length ?? 0)
+const dealsTotal = computed(() => company.value?.deals.reduce((n, d) => n + d.value, 0) ?? 0)
+const since = computed(() => company.value
+  ? new Intl.DateTimeFormat('es-CL', { month: 'short', year: 'numeric' }).format(new Date(company.value.createdAt))
+  : '')
+const initials = (name: string) => name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
+const host = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '')
+
 async function unlink(contact: { id: string, name: string }) {
   if (!company.value) return
   const ok = await confirm({
@@ -69,12 +79,44 @@ async function remove() {
     </div>
 
     <template v-else-if="company">
-      <header class="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1 class="text-2xl font-bold min-w-0 flex-1">
-          <InlineField :value="company.name" required input-class="input-lg text-2xl font-bold" :save="(v) => saveField('name', v)" />
-        </h1>
-        <div class="flex flex-wrap gap-2">
-          <button class="btn btn-sm btn-error btn-outline" @click="remove">Eliminar</button>
+      <!-- Encabezado como en deal: nombre + cifras, luego datos clave + acciones -->
+      <header class="card bg-base-100 mb-3.5">
+        <div class="card-body head">
+          <div class="row">
+            <h1>
+              <InlineField :value="company.name" required input-class="input-lg text-2xl font-bold" :save="(v) => saveField('name', v)" />
+            </h1>
+            <dl class="figures">
+              <div>
+                <dt>Contactos</dt>
+                <dd>{{ company.contacts.length }}</dd>
+              </div>
+              <div>
+                <dt>Deals</dt>
+                <dd>{{ dealCount }}</dd>
+              </div>
+              <div>
+                <dt>Cliente desde</dt>
+                <dd>{{ since }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="row row-2">
+            <p class="sub">
+              <span class="logo">{{ initials(company.name) }}</span>
+              <span v-if="company.industry" class="badge badge-soft badge-primary badge-sm font-semibold">{{ company.industry }}</span>
+              <template v-if="company.website">
+                <span class="opacity-50">·</span>
+                <a :href="company.website" target="_blank" rel="noopener" class="link link-hover">{{ host(company.website) }}</a>
+              </template>
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <a v-if="company.email" :href="`mailto:${company.email}`" class="btn btn-sm">Email</a>
+              <a v-if="company.phone" :href="`tel:${company.phone}`" class="btn btn-sm">Llamar</a>
+              <button class="btn btn-sm btn-ghost text-error" @click="remove">Eliminar</button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -112,14 +154,11 @@ async function remove() {
             <div class="card-body">
               <div class="flex items-center justify-between gap-2 mb-2">
                 <h2 class="font-semibold">Contactos <span class="opacity-50 font-normal">({{ company.contacts.length }})</span></h2>
-                <div class="flex gap-1">
-                  <ContactPicker :company-id="company.id" :company-name="company.name" @linked="refresh()" />
-                  <NuxtLink :to="{ path: '/contacts/new', query: { companyId: company.id } }" class="btn btn-xs btn-ghost">+ Nuevo</NuxtLink>
-                </div>
+                <button class="btn btn-xs btn-ghost" @click="linkOpen = true">+ Vincular</button>
               </div>
               <p v-if="company.contacts.length === 0" class="text-sm opacity-60">
                 Sin contactos.
-                <NuxtLink :to="{ path: '/contacts/new', query: { companyId: company.id } }" class="link">Agregar uno</NuxtLink>
+                <button class="link" @click="linkOpen = true">Vincular uno</button>
               </p>
               <ul v-else class="items">
                 <li v-for="contact in company.contacts" :key="contact.id" class="item bg-base-200">
@@ -133,6 +172,30 @@ async function remove() {
               </ul>
             </div>
           </section>
+
+          <section class="card bg-base-100 shadow-sm">
+            <div class="card-body">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <h2 class="font-semibold">Deals <span class="opacity-50 font-normal">({{ company.deals.length }})</span></h2>
+                <span v-if="company.deals.length" class="text-sm font-mono opacity-70">{{ formatMoney(dealsTotal) }}</span>
+              </div>
+              <p v-if="company.deals.length === 0" class="text-sm opacity-60">
+                Sin deals. Se muestran los deals de los contactos de la empresa.
+              </p>
+              <ul v-else class="items">
+                <li v-for="deal in company.deals" :key="deal.id">
+                  <NuxtLink :to="`/deals/${deal.id}`" class="item deal bg-base-200">
+                    <span class="min-w-0">
+                      <span class="block font-medium truncate">{{ deal.title }}</span>
+                      <span class="block text-xs opacity-60 truncate">{{ deal.contact.name }}</span>
+                    </span>
+                    <span class="badge badge-sm" :class="deal.stage.color">{{ deal.stage.name }}</span>
+                    <span class="font-mono text-sm">{{ formatMoney(deal.value) }}</span>
+                  </NuxtLink>
+                </li>
+              </ul>
+            </div>
+          </section>
         </div>
 
         <section class="card bg-base-100 shadow-sm">
@@ -141,20 +204,107 @@ async function remove() {
           </div>
         </section>
       </div>
+      <ContactLinkDrawer
+        :open="linkOpen"
+        :company-id="company.id"
+        :company-name="company.name"
+        @close="linkOpen = false"
+        @linked="refresh()"
+      />
     </template>
   </div>
 </template>
 
 <style scoped>
+.head {
+  padding: 1.75rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2.5rem;
+}
+
+.row h1 {
+  flex: 1 1 22rem;
+  min-width: 0;
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.row-2 {
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.4rem;
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+  font-size: 0.625rem;
+  font-weight: 700;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+}
+
+.figures > div {
+  padding: 0 clamp(0.875rem, 2vw, 1.5rem);
+  border-left: 1px solid var(--color-base-300);
+}
+
+.figures > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.figures > div:last-child {
+  padding-right: 0;
+}
+
+.figures dt {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.figures dd {
+  margin-top: 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .column {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 0.875rem;
 }
 
 .layout {
   display: grid;
-  gap: 1.5rem;
+  gap: 0.875rem;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -192,6 +342,12 @@ async function remove() {
 
 .item:hover {
   background-color: var(--color-base-300);
+}
+
+.deal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.75rem;
 }
 
 .item-link {
