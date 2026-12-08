@@ -1,4 +1,88 @@
 @import "tailwindcss";
 @plugin "daisyui" {
-  themes: light --default, dark --prefersdark;
+  themes: crm-light --default, crm-dark --prefersdark;
+}
+
+/* Tema claro: acentos del demo "híbrida" ajustados para contraste sobre blanco */
+@plugin "daisyui/theme" {
+  name: "crm-light";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+
+  --color-base-100: #ffffff;
+  --color-base-200: #f6f6f9;
+  --color-base-300: #e4e4ea;
+  --color-base-content: #18181f;
+  --color-primary: #7c3aed;
+  --color-primary-content: #ffffff;
+  --color-secondary: #6d28d9;
+  --color-secondary-content: #ffffff;
+  --color-accent: #059669;
+  --color-accent-content: #ffffff;
+  --color-neutral: #27272f;
+  --color-neutral-content: #ededf2;
+  --color-info: #2563eb;
+  --color-info-content: #ffffff;
+  --color-success: #059669;
+  --color-success-content: #ffffff;
+  --color-warning: #d97706;
+  --color-warning-content: #ffffff;
+  --color-error: #dc2626;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 2rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Tema oscuro: tomado de app/pages/demo/deal/hibrida.vue (violeta + verde) */
+@plugin "daisyui/theme" {
+  name: "crm-dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: dark;
+
+  --color-base-100: #15151b;
+  --color-base-200: #0b0b0f;
+  --color-base-300: #26262f;
+  --color-base-content: #ededf2;
+  --color-primary: #a78bfa;
+  --color-primary-content: #1e1336;
+  --color-secondary: #6d28d9;
+  --color-secondary-content: #ffffff;
+  --color-accent: #34d399;
+  --color-accent-content: #052e1f;
+  --color-neutral: #1c1c24;
+  --color-neutral-content: #ededf2;
+  --color-info: #60a5fa;
+  --color-info-content: #0b1a33;
+  --color-success: #34d399;
+  --color-success-content: #052e1f;
+  --color-warning: #fbbf24;
+  --color-warning-content: #2e1f05;
+  --color-error: #f87171;
+  --color-error-content: #2e0b0b;
+
+  --radius-selector: 2rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Look "Bento": tarjetas con borde suave en vez de sombra */
+@layer components {
+  .card {
+    border: 1px solid var(--color-base-300);
+    box-shadow: none;
+  }
 }
