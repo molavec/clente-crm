@@ -25,7 +25,7 @@ export const usePipelines = () => ({
   /** Orden de las etapas abiertas (las de cierre quedan al final). */
   reorderStages: (pipelineId: string, stageIds: string[]) =>
     $fetch<PipelineDetail>(`/api/pipelines/${pipelineId}/stages/order`, { method: 'PUT', body: { stageIds } }),
-  updateStage: (id: string, body: { name: string }) =>
+  updateStage: (id: string, body: { name?: string, probability?: number }) =>
     $fetch(`/api/stages/${id}` as string, { method: 'PATCH', body }),
   removeStage: (id: string) => $fetch(`/api/stages/${id}` as string, { method: 'DELETE' }),
 })

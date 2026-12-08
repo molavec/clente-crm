@@ -19,8 +19,11 @@ export const stages = pgTable('stages', {
   order: integer('order').notNull(),
   // Etapa de cierre: 'won' (ganado) o 'lost' (perdido); null en las etapas abiertas
   outcome: text('outcome'),
+  // Probabilidad de cierre en % de los deals en esta etapa (Ganado 100, Perdido 0)
+  probability: integer('probability').default(0).notNull(),
 }, (t) => [
   check('stages_outcome_valid', sql`${t.outcome} in ('won', 'lost')`),
+  check('stages_probability_range', sql`${t.probability} between 0 and 100`),
   // Como máximo una etapa de cada tipo de cierre por pipeline
   uniqueIndex('stages_pipeline_outcome_idx').on(t.pipelineId, t.outcome),
   index('stages_pipeline_id_idx').on(t.pipelineId),

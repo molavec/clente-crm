@@ -163,3 +163,19 @@
 devframes-onboard {
   position: fixed;
 }
+
+/*
+ * Difuminado del color primario arriba a la derecha: cards de encabezado (pipeline, fichas y Drawer).
+ * Como variable para usarla también donde un estilo scoped fija el fondo. En [data-theme] además de
+ * :root para que tome el primario del tema donde se aplique.
+ */
+:root,
+[data-theme] {
+  --header-glow:
+    radial-gradient(28rem 10rem at 100% 0%, color-mix(in oklab, var(--color-primary) 22%, transparent), transparent 70%),
+    var(--color-base-100);
+}
+
+.header-glow {
+  background: var(--header-glow);
+}

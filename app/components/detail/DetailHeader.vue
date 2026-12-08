@@ -12,7 +12,7 @@ defineProps<{ crumbs: Breadcrumb[] }>()
 </script>
 
 <template>
-  <header class="card bg-base-100">
+  <header class="card header-glow">
     <div class="card-body head">
       <AppBreadcrumbs class="crumbs-in" :items="crumbs" />
       <div class="row">

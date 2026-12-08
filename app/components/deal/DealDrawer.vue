@@ -39,8 +39,6 @@ const { data: deal, error, execute, refresh } = useDeal(() => props.dealId, { im
 // #############
 const ready = computed(() => deal.value && deal.value.id === props.dealId)
 const close = computed(() => describeClose(deal.value?.expectedCloseDate ?? null))
-const wonStage = computed(() => props.stages.find((s) => s.outcome === 'won'))
-const lostStage = computed(() => props.stages.find((s) => s.outcome === 'lost'))
 const sourceLabel = computed(() => {
   const source = deal.value?.source
   return source ? (DEAL_SOURCES as Record<string, string>)[source] ?? source : null
@@ -110,15 +108,15 @@ const handleAfterLeave = () => {
             <button class="btn btn-sm btn-ghost btn-square -mt-1 -mr-1" aria-label="Cerrar" @click="emit('close')">✕</button>
           </div>
 
-          <h2 class="title">{{ deal.title }}</h2>
+          <div class="title-row">
+            <h2 class="title">{{ deal.title }}</h2>
+            <a :href="`/deals/${deal.id}`" class="btn btn-sm btn-primary" @click.exact.prevent="openFull(deal.id)">Abrir deal</a>
+          </div>
 
           <DetailFigures class="mt-4" compact>
             <div>
               <dt>Probabilidad</dt>
-              <dd>
-                <template v-if="deal.probability !== null">{{ deal.probability }}%</template>
-                <span v-else class="opacity-40">—</span>
-              </dd>
+              <dd>{{ deal.probability }}%</dd>
             </div>
             <div>
               <dt>Cierre</dt>
@@ -138,18 +136,6 @@ const handleAfterLeave = () => {
 
           <DealStageBar class="stage-bar" :stages="stages" :current-stage-id="deal.stageId" :disabled="moving" compact @select="moveTo" />
 
-          <div class="actions">
-            <a :href="`/deals/${deal.id}`" class="btn btn-sm btn-primary" @click.exact.prevent="openFull(deal.id)">Abrir deal</a>
-            <span class="grow" />
-            <template v-if="lostStage">
-              <span v-if="deal.stageId === lostStage.id" class="btn btn-sm btn-error btn-disabled" aria-disabled="true">✕ Perdido</span>
-              <button v-else class="btn btn-sm btn-outline btn-error" :disabled="moving" @click="moveTo(lostStage)">Perdido</button>
-            </template>
-            <template v-if="wonStage">
-              <span v-if="deal.stageId === wonStage.id" class="btn btn-sm btn-success btn-disabled" aria-disabled="true">✓ Ganado</span>
-              <button v-else class="btn btn-sm btn-success" :disabled="moving" @click="moveTo(wonStage)">Ganado</button>
-            </template>
-          </div>
         </header>
 
         <section class="box">
@@ -260,6 +246,8 @@ const handleAfterLeave = () => {
 /* Encabezado */
 .head {
   padding: 1.125rem 1.25rem 1.25rem;
+  /* El mismo difuminado de los headers (main.css); va aquí porque .box fija el fondo */
+  background: var(--header-glow);
 }
 
 .company {
@@ -272,8 +260,21 @@ const handleAfterLeave = () => {
   color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
 }
 
-.title {
+.title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
   margin-top: 0.5rem;
+}
+
+.title-row .btn {
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+}
+
+.title {
+  min-width: 0;
   font-size: clamp(1.375rem, 4vw, 1.75rem);
   font-weight: 650;
   line-height: 1.15;
@@ -285,14 +286,6 @@ const handleAfterLeave = () => {
   margin-top: 1rem;
   padding-top: 1rem;
   border-top: 1px solid var(--color-base-300);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 1rem;
 }
 
 /* Detalles y empresa en dos columnas cuando hay espacio */

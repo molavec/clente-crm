@@ -44,7 +44,7 @@ const columns = computed<TableColumn<DealRow>[]>(() => [
   { key: 'company', label: 'Empresa', value: (d) => d.company?.name },
   { key: 'stage', label: 'Etapa', value: (d) => d.stageName, sortValue: (d) => d.stageIndex },
   { key: 'value', label: 'Valor', value: (d) => formatMoney(d.value), sortValue: (d) => d.value, align: 'right', mono: true },
-  { key: 'probability', label: 'Probabilidad', value: (d) => (d.probability === null ? null : `${d.probability}%`), sortValue: (d) => d.probability, align: 'right', hidden: true },
+  { key: 'probability', label: 'Probabilidad', value: (d) => `${d.probability}%`, sortValue: (d) => d.probability, align: 'right', hidden: true },
   { key: 'close', label: 'Cierre', value: (d) => formatShortDate(d.expectedCloseDate), sortValue: (d) => d.expectedCloseDate },
   { key: 'owner', label: 'Responsable', value: (d) => (d.ownerId ? ownerNames.value.get(d.ownerId) : null), hidden: true },
   { key: 'source', label: 'Origen', value: (d) => (d.source ? DEAL_SOURCES[d.source as keyof typeof DEAL_SOURCES] ?? d.source : null), hidden: true },

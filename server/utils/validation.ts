@@ -119,9 +119,12 @@ const tagList = valueList(z.string().trim().max(40, 'Etiqueta de máximo 40 cara
  * Datos de seguimiento de un deal: compartidos por la edición (PATCH) y la
  * creación (API y herramienta MCP create-lead).
  */
+/** Porcentaje entero 0–100 (probabilidad de un deal o de una etapa). */
+const percent = z.number().int('Debe ser un número entero').min(0, 'Entre 0 y 100').max(100, 'Entre 0 y 100')
+
 const dealDetailsShape = {
-  probability: z.number().int().min(0, 'Entre 0 y 100').max(100, 'Entre 0 y 100').nullable()
-    .describe('Probabilidad de cierre en % (0–100)'),
+  probability: percent.nullable()
+    .describe('Probabilidad de cierre en % (0–100); null para heredar la de la etapa'),
   expectedCloseDate: z.iso.date('Fecha inválida (AAAA-MM-DD)').nullable()
     .describe('Fecha estimada de cierre, AAAA-MM-DD'),
   source: labelEnum(DEAL_SOURCES).nullable()
@@ -162,8 +165,9 @@ export const pipelineQuerySchema = z.object({ pipelineId: z.uuid().optional() })
 
 export const stageSchema = z.object({
   name: z.string().trim().min(1, 'El nombre es obligatorio').max(60, 'Máximo 60 caracteres'),
+  probability: percent.optional(),
 })
-export const stageUpdateSchema = stageSchema
+export const stageUpdateSchema = stageSchema.partial()
 export const stageOrderSchema = z.object({
   stageIds: z.array(z.uuid()).min(1, 'Indica el orden de las etapas'),
 })

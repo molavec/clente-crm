@@ -102,8 +102,7 @@ const handleDrop = (evt: SortableEvent, stage: BoardStage) => {
 
   // Actualización optimista; el padre persiste y revierte si falla
   deal.position = position
-  // Al cambiar de etapa el servidor le pone la probabilidad de la etapa (un reordenamiento no la toca)
-  if (deal.stageId !== stage.id) deal.probability = stage.probability
+  if (deal.probabilityInherited) deal.probability = stage.probability
   deal.stageId = stage.id
   emit('move', { deal, stageId: stage.id, position })
 }
@@ -116,8 +115,8 @@ const handleStripDrop = (stage: BoardStage) => {
 
   const position = positionBetween(stage.deals.at(-1)?.position, undefined)
   deal.position = position
-  // Al cambiar de etapa el servidor le pone la probabilidad de la etapa (un reordenamiento no la toca)
-  if (deal.stageId !== stage.id) deal.probability = stage.probability
+  // Si hereda la probabilidad, toma la de la etapa nueva
+  if (deal.probabilityInherited) deal.probability = stage.probability
   deal.stageId = stage.id
   stage.deals.push(deal)
   emit('move', { deal, stageId: stage.id, position })

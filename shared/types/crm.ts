@@ -46,8 +46,10 @@ export interface BoardDeal {
   value: number
   stageId: string
   position: number
-  /** Probabilidad de cierre en % (0–100). */
-  probability: number | null
+  /** Probabilidad de cierre en % (0–100): la editada a mano o la de su etapa. */
+  probability: number
+  /** true si la probabilidad viene de la etapa (cambia al moverlo). */
+  probabilityInherited: boolean
   /** Cierre estimado, 'AAAA-MM-DD'. */
   expectedCloseDate: string | null
   ownerId: string | null
@@ -71,6 +73,8 @@ export interface Stage {
   name: string
   order: number
   outcome: StageOutcome
+  /** Probabilidad de cierre en % de los deals en esta etapa. */
+  probability: number
 }
 
 export interface BoardStage extends Stage {

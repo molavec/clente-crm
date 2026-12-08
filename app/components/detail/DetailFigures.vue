@@ -58,7 +58,8 @@ withDefaults(defineProps<{
   font-variant-numeric: tabular-nums;
 }
 
-.figures :slotted(.sub) {
+/* :deep y no :slotted: en la ficha el .sub va dentro de un InlineField (slot anidado) */
+.figures :deep(.sub) {
   display: block;
   font-size: 0.75rem;
   font-weight: 400;

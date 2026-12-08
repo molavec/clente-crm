@@ -13,6 +13,14 @@ type ActivitySource = 'ui' | 'mcp'
  */
 const primaryLink = and(eq(dealContacts.dealId, deals.id), eq(dealContacts.isPrimary, true))
 
+/**
+ * Probabilidad efectiva del deal: la editada a mano o, si es null, la de su etapa.
+ * `probabilityInherited` indica que viene de la etapa (y cambia al moverlo).
+ */
+function withStageProbability<T extends { probability: number | null }>(deal: T, stageProbability: number) {
+  return { ...deal, probability: deal.probability ?? stageProbability, probabilityInherited: deal.probability === null }
+}
+
 /** Ids de los deals en los que participa un contacto (sea o no el principal). */
 function dealIdsOfContact(contactId: string) {
   return useDb().select({ id: dealContacts.dealId }).from(dealContacts).where(eq(dealContacts.contactId, contactId))
@@ -49,7 +57,7 @@ export async function getBoardData(pipelineId?: string) {
     ...stage,
     deals: rows
       .filter((row) => row.deal.stageId === stage.id)
-      .map((row) => ({ ...row.deal, contact: row.contact, company: row.company })),
+      .map((row) => ({ ...withStageProbability(row.deal, stage.probability), contact: row.contact, company: row.company })),
   }))
 }
 
@@ -150,8 +158,13 @@ export async function createStage(pipelineId: string, input: StageInput) {
   return getPipeline(pipelineId)
 }
 
+/** La probabilidad de Ganado (100) y Perdido (0) es fija. */
 export async function updateStage(id: string, input: StageUpdateInput) {
   assertHasChanges(input)
+  if (input.probability !== undefined) {
+    const current = await assertStageExists(useDb(), id)
+    if (current.outcome) throw createError({ statusCode: 409, statusMessage: 'La probabilidad de Ganado (100%) y Perdido (0%) es fija' })
+  }
   const [stage] = await useDb().update(stages).set(input).where(eq(stages.id, id)).returning()
   if (!stage) notFound('Etapa', id)
   return stage
@@ -223,7 +236,10 @@ async function findOrCreateCompany(tx: ReturnType<typeof useDb>, name: string) {
   return raced!.id
 }
 
-/** `ownerId`: responsable del deal (en la UI, el usuario actual; por MCP, ninguno). */
+/**
+ * `ownerId`: responsable del deal (en la UI, el usuario actual; por MCP, ninguno).
+ * Sin probabilidad indicada, el deal hereda la de su etapa (se guarda null).
+ */
 export async function createDeal(input: CreateDealInput, source: ActivitySource = 'ui', ownerId: string | null = null) {
   return useDb().transaction(async (tx) => {
     const db = tx as unknown as ReturnType<typeof useDb>
@@ -296,7 +312,7 @@ export async function moveDeal(input: MoveDealInput, source: ActivitySource = 'u
 
     const [updated] = await db
       .update(deals)
-      .set({ stageId: target.id, position, updatedAt: new Date() })
+      .set({ stageId: target.id, position })
       .where(eq(deals.id, input.dealId))
       .returning()
 
@@ -400,6 +416,7 @@ export async function getDeal(id: string) {
     .select({
       deal: deals,
       stage: { id: stages.id, name: stages.name, outcome: sql<StageOutcome>`${stages.outcome}` },
+      stageProbability: stages.probability,
       pipeline: { id: pipelines.id, name: pipelines.name },
       contact: contacts,
       company: companies,
@@ -429,7 +446,7 @@ export async function getDeal(id: string) {
     .orderBy(desc(dealContacts.isPrimary), asc(dealContacts.createdAt))
 
   return {
-    ...row.deal,
+    ...withStageProbability(row.deal, row.stageProbability),
     stage: row.stage,
     pipeline: row.pipeline,
     contact: row.contact,
@@ -789,7 +806,8 @@ export async function updateDeal(id: string, input: DealUpdateInput, source: Act
 
     const [updated] = await db
       .update(deals)
-      .set({ ...input, ...(position !== undefined && { position }) })
+      // Drizzle omite las claves undefined (position solo si cambia de etapa)
+      .set({ ...input, position })
       .where(eq(deals.id, id))
       .returning()
 

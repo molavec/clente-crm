@@ -95,6 +95,11 @@ const saveName = (name: string | null) => {
   }, 'Pipeline renombrado', 'No se pudo renombrar', true)
 }
 
+const saveStageProbability = (stage: PipelineStage, value: string | null) => {
+  if (value === null || value === '') return Promise.resolve()
+  return run(() => pipelinesApi.updateStage(stage.id, { probability: Number(value) }), 'Probabilidad actualizada', 'No se pudo guardar', true)
+}
+
 const saveStageName = (stage: PipelineStage, name: string | null) => {
   if (!name) return Promise.resolve()
   return run(() => pipelinesApi.updateStage(stage.id, { name }), 'Etapa actualizada', 'No se pudo guardar', true)
@@ -210,6 +215,19 @@ const removePipeline = async () => {
               <div class="name">
                 <InlineField :value="stage.name" required :save="(v) => saveStageName(stage, v)" />
               </div>
+              <div class="probability" title="Probabilidad de cierre">
+                <InlineField
+                  :value="String(stage.probability)"
+                  type="number"
+                  required
+                  :min="0"
+                  :max="100"
+                  input-class="w-20"
+                  :save="(v) => saveStageProbability(stage, v)"
+                >
+                  {{ stage.probability }}%
+                </InlineField>
+              </div>
               <span class="count">{{ stage.dealCount }} {{ stage.dealCount === 1 ? 'deal' : 'deals' }}</span>
               <span class="tip" :title="lockReason(stage) ?? 'Eliminar etapa'">
                 <button
@@ -232,6 +250,7 @@ const removePipeline = async () => {
               <div class="name">
                 <InlineField :value="stage.name" required :save="(v) => saveStageName(stage, v)" />
               </div>
+              <span class="probability is-fixed" title="Probabilidad fija">{{ stage.probability }}%</span>
               <span class="badge badge-soft badge-sm" :class="stageBadgeClass(stage.outcome)">{{ stage.outcome ? OUTCOME_LABEL[stage.outcome] : '' }}</span>
               <span class="count">{{ stage.dealCount }} {{ stage.dealCount === 1 ? 'deal' : 'deals' }}</span>
             </li>
@@ -304,6 +323,18 @@ const removePipeline = async () => {
   flex: 1 1 10rem;
   min-width: 0;
   font-weight: 500;
+}
+
+.probability {
+  min-width: 3.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.probability.is-fixed {
+  opacity: 0.6;
 }
 
 .count {

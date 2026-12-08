@@ -172,9 +172,10 @@ const remove = async () => {
             <div>
               <dt>Probabilidad</dt>
               <dd>
-                <InlineField :value="deal.probability?.toString() ?? null" type="number" :min="0" :max="100" input-class="w-24" :save="saveProbability">
-                  <span v-if="deal.probability !== null">{{ deal.probability }}%</span>
-                  <span v-else class="opacity-40">—</span>
+                <!-- Vaciar el campo vuelve a heredar la probabilidad de la etapa -->
+                <InlineField :value="deal.probabilityInherited ? null : String(deal.probability)" type="number" :min="0" :max="100" input-class="w-24" :save="saveProbability">
+                  {{ deal.probability }}%
+                  <span v-if="deal.probabilityInherited" class="text-xs opacity-50" title="Hereda la probabilidad de la etapa; cambia al moverlo">de la etapa</span>
                 </InlineField>
               </dd>
             </div>

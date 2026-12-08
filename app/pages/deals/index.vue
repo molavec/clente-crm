@@ -94,7 +94,7 @@ const handleMove = async ({ deal, stageId, position }: { deal: BoardDeal, stageI
 
 <template>
   <div>
-    <header class="board-header">
+    <header class="board-header header-glow">
       <div class="header-row">
         <div class="title">
           <h1 class="text-2xl font-bold truncate">
@@ -229,9 +229,6 @@ const handleMove = async ({ deal, stageId, position }: { deal: BoardDeal, stageI
   margin-bottom: 1.5rem;
   padding: 1rem 1.25rem;
   border-radius: var(--radius-box);
-  background:
-    radial-gradient(28rem 10rem at 100% 0%, color-mix(in oklab, var(--color-primary) 22%, transparent), transparent 70%),
-    var(--color-base-100);
   border: 1px solid var(--color-base-300);
 }
 
