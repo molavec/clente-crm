@@ -22,6 +22,9 @@ const emit = defineEmits<{ select: [stage: Stage] }>()
 // Computed
 // #############
 const currentIndex = computed(() => props.stages.findIndex((s) => s.id === props.currentStageId))
+
+/** Cada etapa con su color: verde de claro a oscuro, Ganado verde pleno, Perdido rojo. */
+const colors = computed(() => stageColors(props.stages))
 </script>
 
 <template>
@@ -29,6 +32,7 @@ const currentIndex = computed(() => props.stages.findIndex((s) => s.id === props
     <li
       v-for="(stage, i) in stages"
       :key="stage.id"
+      :style="{ '--stage-color': colors[stage.id] }"
       :class="{
         done: i < currentIndex && !stage.outcome,
         current: i === currentIndex,
@@ -57,18 +61,6 @@ const currentIndex = computed(() => props.stages.findIndex((s) => s.id === props
   grid-auto-flow: column;
   gap: 0.375rem;
   list-style: none;
-}
-
-.stepper li {
-  --stage-color: var(--color-primary);
-}
-
-.stepper .won {
-  --stage-color: var(--color-success);
-}
-
-.stepper .lost {
-  --stage-color: var(--color-error);
 }
 
 .stepper button {
@@ -101,8 +93,9 @@ const currentIndex = computed(() => props.stages.findIndex((s) => s.id === props
   background: color-mix(in oklab, var(--stage-color) 45%, var(--color-base-300));
 }
 
+/* Las pasadas con su color pleno: el degradado muestra el avance */
 .stepper .done .bar {
-  background: color-mix(in oklab, var(--stage-color) 55%, transparent);
+  background: var(--stage-color);
 }
 
 .stepper .current .bar {

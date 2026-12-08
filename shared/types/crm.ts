@@ -84,6 +84,7 @@ export interface ContactRow {
   phones: ContactValue[]
   email: string | null
   phone: string | null
+  role: string | null
   createdAt: string
   company: { id: string, name: string } | null
   dealCount: number
@@ -94,6 +95,10 @@ export interface CompanyRow {
   name: string
   website: string | null
   industry: string | null
+  /** Clave de COMPANY_SIZES. */
+  size: string | null
+  email: string | null
+  phone: string | null
   createdAt: string
   contactCount: number
   dealCount: number

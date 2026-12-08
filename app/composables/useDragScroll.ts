@@ -7,7 +7,7 @@
  * - `panning`: hay un arrastre en curso.
  * - `overflowing`: el contenido es más ancho que el contenedor.
  */
-export function useDragScroll(target: Ref<HTMLElement | undefined>) {
+export function useDragScroll(target: Readonly<Ref<HTMLElement | undefined>>) {
   const spaceHeld = ref(false)
   const panning = ref(false)
   const overflowing = ref(false)

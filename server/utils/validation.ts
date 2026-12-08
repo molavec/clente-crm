@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import { z } from 'zod'
+import { FILTER_FIELDS, FILTER_OPS, OPS_BY_TYPE, VIEW_RESOURCES, type FilterRule, type ViewResource } from '../../shared/utils/filters'
 
 // Mensajes de validación por defecto en español
 z.config(z.locales.es())
@@ -166,6 +167,39 @@ export const stageUpdateSchema = stageSchema
 export const stageOrderSchema = z.object({
   stageIds: z.array(z.uuid()).min(1, 'Indica el orden de las etapas'),
 })
+
+/** Vistas guardadas: nombre y reglas de filtro, cada regla con un campo existente del recurso. */
+const filterRuleSchema = z.object({
+  field: z.string().trim().min(1).max(50),
+  op: z.enum(FILTER_OPS),
+  value: z.union([z.string().trim().max(200), z.number().finite(), z.null()]).optional(),
+})
+const viewName = z.string().trim().min(1, 'El nombre es obligatorio').max(60, 'Máximo 60 caracteres')
+const viewFilters = z.array(filterRuleSchema).max(20, 'Máximo 20 filtros')
+
+/** Errores de las reglas: cada una debe usar un campo del recurso y un operador válido para su tipo. */
+export const viewRuleIssues = (resource: ViewResource, rules: FilterRule[]) =>
+  rules.flatMap((rule, i) => {
+    const field = FILTER_FIELDS[resource][rule.field]
+    if (!field) return [{ path: ['filters', i, 'field'], message: `Campo desconocido: ${rule.field}` }]
+    if (!OPS_BY_TYPE[field.type].includes(rule.op)) return [{ path: ['filters', i, 'op'], message: `Operador no válido para ${field.label}` }]
+    return []
+  })
+
+export const viewCreateSchema = z.object({
+  resource: z.enum(VIEW_RESOURCES),
+  name: viewName,
+  filters: viewFilters.default([]),
+}).superRefine((v, ctx) => {
+  for (const issue of viewRuleIssues(v.resource, v.filters)) ctx.addIssue({ code: 'custom', ...issue })
+})
+
+/** El recurso de una vista no cambia; sus reglas se revisan contra el de la vista guardada (en el servicio). */
+export const viewUpdateSchema = z.object({
+  name: viewName.optional(),
+  filters: viewFilters.optional(),
+})
+
 export type CreateDealInput = z.infer<typeof createDealSchema>
 
 export type ContactInput = z.infer<typeof contactSchema>
@@ -175,6 +209,8 @@ export type CompanyUpdateInput = z.infer<typeof companyUpdateSchema>
 export type DealUpdateInput = z.infer<typeof dealUpdateSchema>
 export type StageInput = z.infer<typeof stageSchema>
 export type StageUpdateInput = z.infer<typeof stageUpdateSchema>
+export type ViewCreateInput = z.infer<typeof viewCreateSchema>
+export type ViewUpdateInput = z.infer<typeof viewUpdateSchema>
 
 /**
  * Valida con Zod y responde 400 con el primer error como statusMessage legible

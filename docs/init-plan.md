@@ -79,7 +79,7 @@ nuxtcrm/
 │   │   └── NotesPanel.vue
 │   ├── composables/                   # Datos por recurso: useDeals, useContacts, useCompanies,
 │   │                                  # usePipelines, useNotes (+ useToast, useConfirm, useDragScroll)
-│   ├── layouts/default.vue            # Sidebar (submenú de pipelines) + contenido
+│   ├── layouts/default.vue            # Drawer con AppSidebar (riel + panel) + contenido
 │   ├── pages/                         # deals/, contacts/, companies/, pipelines/[id].vue
 │   └── utils/                         # format.ts (dinero, fechas, iniciales), pipelines.ts
 ├── shared/
@@ -122,7 +122,7 @@ Cada fase deja algo funcionando y verificable antes de pasar a la siguiente. Est
 | 2 | Lógica de negocio + API REST | `curl /api/board` devuelve etapas con deals | ✅ Probada con datos reales |
 | 3 | Interfaz (Kanban + Lista) | Arrastrar una tarjeta persiste tras recargar | ✅ Mover deals persiste (falta una prueba formal del arrastre en navegador) |
 | 4 | Capa MCP | Un cliente MCP crea un lead y busca empresas con token | ✅ `create-lead` probado: el deal aparece en el tablero |
-| — | Iteraciones: Notas, Vistas y CRUD, Contactos y empresas, Deal y varios contactos, Componentes, Pipelines | Ver abajo | ✅ |
+| — | Iteraciones: Notas, Vistas y CRUD, Contactos y empresas, Deal y varios contactos, Componentes, Pipelines, Sidebar y listados | Ver abajo | ✅ |
 | 5 | Endurecimiento | Auth REST, tests, CI, Dockerfile | ⬜ **Siguiente** |
 | 6 | Iteraciones de producto | Ver Roadmap (sección 6) | 🟡 Parcial: drawer de detalle y recurso `pipeline-stages` hechos |
 
@@ -528,12 +528,17 @@ Las fichas de deal, contacto y empresa se editan en línea (no hay páginas `/ed
   - `PATCH/DELETE /api/stages/:id`
   - `/api/board` y `/api/stages` aceptan `?pipelineId=`.
 - **Interfaz:**
-  - El submenú Deals del sidebar lista los pipelines, más "+ Nuevo pipeline", que lo crea con las etapas por defecto y abre su configuración.
+  - El panel de Deals del sidebar lista los pipelines, más "+", que crea uno con las etapas por defecto y abre su configuración.
   - El tablero muestra el nombre del pipeline y un ⚙ que abre `/pipelines/:id`.
   - En esa vista se renombra el pipeline y se agregan, renombran, eliminan y reordenan etapas arrastrándolas (`vue-draggable-plus`).
   - La ficha y el panel del deal usan las etapas de su pipeline.
 - **MCP:** el recurso `pipeline-stages` lista cada pipeline con sus etapas.
 - **Pendiente:** no hay interfaz para mover un deal a otro pipeline. La API lo permite moviéndolo a una etapa de ese pipeline.
+
+### Iteración: Sidebar, tema y listados ✅
+
+- **Sidebar riel + panel** (`AppSidebar`): riel de secciones y panel con pipelines (deals abiertos y valor), vistas y resumen; panel ocultable; tema claro/oscuro en cookie. Paleta "Verde Nuxt".
+- **Listados, vistas y tablero:** filtros, orden por columna, columnas configurables, vistas guardadas, scroll superpuesto y colores de etapa en degradado. Detalle en `docs/plan-listados-y-tablero.md`.
 
 ---
 

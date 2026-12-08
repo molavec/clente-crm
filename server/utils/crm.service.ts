@@ -1,6 +1,7 @@
 import { and, eq, asc, desc, ilike, or, inArray, sql } from 'drizzle-orm'
 import { DEFAULT_STAGES } from '../database/default-stages'
-import { pipelines, stages, companies, contacts, deals, dealContacts, activities, notes, users } from '../database/schema'
+import { pipelines, stages, companies, contacts, deals, dealContacts, activities, notes, users, savedViews } from '../database/schema'
+import type { ViewResource } from '../../shared/utils/filters'
 
 const POSITION_GAP = 1000
 
@@ -352,6 +353,7 @@ export async function listContacts() {
       phones: contacts.phones,
       email: contacts.email,
       phone: contacts.phone,
+      role: contacts.role,
       createdAt: contacts.createdAt,
       company: { id: companies.id, name: companies.name },
       dealCount: sql<number>`count(${dealContacts.dealId})::int`,
@@ -371,6 +373,9 @@ export async function listCompanies() {
       name: companies.name,
       website: companies.website,
       industry: companies.industry,
+      size: companies.size,
+      email: companies.email,
+      phone: companies.phone,
       createdAt: companies.createdAt,
       contactCount: sql<number>`count(distinct ${contacts.id})::int`,
       // distinct: un deal puede tener varios contactos de la misma empresa
@@ -814,4 +819,49 @@ export async function listActivities(dealId: string) {
     .from(activities)
     .where(eq(activities.dealId, dealId))
     .orderBy(desc(activities.createdAt))
+}
+
+// ─── Vistas guardadas ───────────────────────────────────────────────────────
+
+const viewColumns = {
+  id: savedViews.id,
+  resource: savedViews.resource,
+  name: savedViews.name,
+  filters: savedViews.filters,
+}
+
+/** Vistas propias del usuario (de todos los listados), en orden de creación. */
+export async function listViews(userId: string) {
+  const rows = await useDb()
+    .select(viewColumns)
+    .from(savedViews)
+    .where(eq(savedViews.userId, userId))
+    .orderBy(asc(savedViews.createdAt))
+  return rows.map((v) => ({ ...v, resource: v.resource as ViewResource, builtIn: false as const }))
+}
+
+export async function createView(userId: string, input: ViewCreateInput) {
+  const [view] = await useDb().insert(savedViews).values({ userId, ...input }).returning(viewColumns)
+  return { ...view!, resource: view!.resource as ViewResource, builtIn: false as const }
+}
+
+/** Solo el dueño la edita; las reglas se validan contra el listado de la vista. */
+export async function updateView(userId: string, id: string, input: ViewUpdateInput) {
+  const db = useDb()
+  const [current] = await db.select(viewColumns).from(savedViews).where(and(eq(savedViews.id, id), eq(savedViews.userId, userId)))
+  if (!current) notFound('Vista', id)
+  if (input.filters) {
+    const issues = viewRuleIssues(current.resource as ViewResource, input.filters)
+    if (issues.length) throw createError({ statusCode: 400, statusMessage: issues[0]!.message, data: { issues } })
+  }
+  const [view] = await db.update(savedViews).set(input).where(eq(savedViews.id, id)).returning(viewColumns)
+  return { ...view!, resource: view!.resource as ViewResource, builtIn: false as const }
+}
+
+export async function deleteView(userId: string, id: string) {
+  const [deleted] = await useDb()
+    .delete(savedViews)
+    .where(and(eq(savedViews.id, id), eq(savedViews.userId, userId)))
+    .returning({ id: savedViews.id })
+  if (!deleted) notFound('Vista', id)
 }

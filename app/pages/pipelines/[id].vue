@@ -44,6 +44,8 @@ useHead({ title: () => (pipeline.value ? `Configurar ${pipeline.value.name}` : '
 const boardLink = computed(() => `/deals?pipeline=${pipeline.value?.id ?? ''}`)
 const crumbs = computed(() => [{ label: pipeline.value?.name ?? 'Pipeline', to: boardLink.value }, { label: 'Configuración' }])
 const closingStages = computed(() => pipeline.value?.stages.filter((s) => s.outcome) ?? [])
+// Con openStages (el orden arrastrado) para que el degradado se actualice al reordenar
+const colors = computed(() => stageColors([...openStages.value, ...closingStages.value]))
 const dealTotal = computed(() => pipeline.value?.stages.reduce((n, s) => n + s.dealCount, 0) ?? 0)
 
 // #############
@@ -204,6 +206,7 @@ const removePipeline = async () => {
           >
             <li v-for="stage in openStages" :key="stage.id" class="stage">
               <span class="handle" title="Arrastra para reordenar" aria-hidden="true">⠿</span>
+              <span class="dot" :style="{ background: colors[stage.id] }" aria-hidden="true" />
               <div class="name">
                 <InlineField :value="stage.name" required :save="(v) => saveStageName(stage, v)" />
               </div>
@@ -225,7 +228,7 @@ const removePipeline = async () => {
           <!-- Cierre: fijas al final, con su color (verde/rojo) -->
           <ol class="stages closing">
             <li v-for="stage in closingStages" :key="stage.id" class="stage">
-              <span class="dot" :style="{ background: `var(--color-${stageTone(stage.outcome)})` }" aria-hidden="true" />
+              <span class="dot" :style="{ background: colors[stage.id] }" aria-hidden="true" />
               <div class="name">
                 <InlineField :value="stage.name" required :save="(v) => saveStageName(stage, v)" />
               </div>

@@ -28,12 +28,30 @@ const pipeline = computed(() => {
 // Si el pipeline no existe se pide el UUID nulo (tablero vacío) en vez de todos los pipelines
 const NO_PIPELINE = '00000000-0000-0000-0000-000000000000'
 const { data: board, refresh, error } = await useBoard(() => pipeline.value?.id ?? NO_PIPELINE)
+const { search, rules, activeView, activeRules, ctx, dirty, filtering, resetRules } = await useListFilters('deals')
 
 useHead({ title: () => pipeline.value?.name ?? 'Pipeline' })
 
 // #############
 // Computed
 // #############
+/**
+ * Tablero con los filtros y la búsqueda aplicados (las etapas siguen todas).
+ * Sin filtros es el mismo board: así el drag & drop actualiza los datos en el lugar.
+ */
+const visibleBoard = computed(() => {
+  if (!filtering.value) return board.value
+  return board.value.map((stage) => {
+    const rows = stage.deals.map((deal) => ({ ...deal, stageName: stage.name, stageOutcome: stage.outcome }))
+    const deals = filterRows(rows, activeRules.value, DEAL_FILTER_FIELDS, ctx.value)
+      .filter((d) => matchesSearch(search.value, [d.title, d.contact?.name, d.company?.name]))
+    return { ...stage, deals }
+  })
+})
+
+const shownCount = computed(() => visibleBoard.value.reduce((n, s) => n + s.deals.length, 0))
+const totalCount = computed(() => board.value.reduce((n, s) => n + s.deals.length, 0))
+
 // El deal abierto vive en la URL (?deal=<id>): el link se puede compartir y "atrás" cierra el panel
 const openDealId = computed(() => (typeof route.query.deal === 'string' ? route.query.deal : null))
 
@@ -52,6 +70,8 @@ const closeDeal = () => {
 const handleMove = async ({ deal, stageId, position }: { deal: BoardDeal, stageId: string, position: number }) => {
   try {
     await deals.move(deal.id, stageId, position)
+    // Con filtros el tablero visible es una copia: se recarga para reflejar el cambio
+    if (filtering.value) await refresh()
   } catch {
     // Revierte la actualización optimista recargando el estado real
     toast.error('No se pudo mover la tarjeta; se restauró el tablero.')
@@ -64,7 +84,10 @@ const handleMove = async ({ deal, stageId, position }: { deal: BoardDeal, stageI
   <div>
     <header class="flex flex-wrap items-center justify-between gap-4 mb-6">
       <div class="flex items-center gap-1 min-w-0">
-        <h1 class="text-2xl font-bold truncate">{{ pipeline?.name ?? 'Pipeline' }}</h1>
+        <h1 class="text-2xl font-bold truncate">
+          {{ pipeline?.name ?? 'Pipeline' }}
+          <span v-if="activeView.id !== DEFAULT_VIEWS.deals[0]!.id" class="view-name">· {{ activeView.name }}</span>
+        </h1>
         <NuxtLink
           v-if="pipeline"
           :to="`/pipelines/${pipeline.id}`"
@@ -108,10 +131,61 @@ const handleMove = async ({ deal, stageId, position }: { deal: BoardDeal, stageI
       Este pipeline no tiene etapas. <NuxtLink :to="`/pipelines/${pipeline.id}`" class="link">Configúralas</NuxtLink>.
     </div>
     <template v-else>
-      <DealKanban v-if="viewMode === 'kanban'" :stages="board" @move="handleMove" @open="openDeal" />
-      <DealTable v-else :stages="board" @open="openDeal" />
+      <template v-if="viewMode === 'kanban'">
+        <div class="board-toolbar">
+          <AppListToolbar
+            v-model:search="search"
+            v-model:rules="rules"
+            resource="deals"
+            :active-view="activeView"
+            :active-rules="activeRules"
+            :dirty="dirty"
+            :pipeline-id="pipeline.id"
+            placeholder="Buscar por título, contacto o empresa"
+            @reset="resetRules"
+          />
+          <span v-if="filtering" class="count">{{ shownCount }} de {{ totalCount }} deals</span>
+        </div>
+        <DealKanban :stages="visibleBoard" @move="handleMove" @open="openDeal" />
+      </template>
+      <DealTable v-else :stages="visibleBoard" @open="openDeal">
+        <template #toolbar>
+          <AppListToolbar
+            v-model:search="search"
+            v-model:rules="rules"
+            resource="deals"
+            :active-view="activeView"
+            :active-rules="activeRules"
+            :dirty="dirty"
+            :pipeline-id="pipeline.id"
+            placeholder="Buscar por título, contacto o empresa"
+            @reset="resetRules"
+          />
+        </template>
+      </DealTable>
     </template>
 
     <DealDrawer :deal-id="openDealId" :stages="board" @close="closeDeal" @changed="refresh()" />
   </div>
 </template>
+
+<style scoped>
+.view-name {
+  font-weight: 500;
+  opacity: 0.55;
+}
+
+.board-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.count {
+  font-size: 0.8125rem;
+  opacity: 0.6;
+  white-space: nowrap;
+}
+</style>

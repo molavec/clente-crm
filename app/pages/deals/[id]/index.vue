@@ -206,7 +206,7 @@ const remove = async () => {
             <NuxtLink :to="`/companies/${deal.company.id}`" class="link link-hover">{{ deal.company.name }}</NuxtLink>
             <span class="opacity-50">·</span>
           </template>
-          <span class="badge badge-soft badge-sm font-semibold" :class="stageBadgeClass(deal.stage.outcome) || 'badge-primary'">{{ deal.stage.name }}</span>
+          <span class="badge badge-sm font-semibold" :style="stageBadgeStyle(stageColors(stages)[deal.stageId], deal.stage.outcome)">{{ deal.stage.name }}</span>
         </template>
         <template #actions>
           <NuxtLink :to="boardLink" class="btn btn-sm btn-ghost">Ver el tablero</NuxtLink>

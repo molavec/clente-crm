@@ -11,6 +11,9 @@ import { IconCompanies, IconContacts, IconDeals } from '#components'
 const route = useRoute()
 const toast = useToast()
 const pipelinesApi = usePipelines()
+const viewsApi = useViews()
+const { openViewDialog } = useViewDialog()
+const { confirm } = useConfirm()
 const { toggle: toggleTheme } = useTheme()
 
 // #############
@@ -23,19 +26,6 @@ const SECTIONS = [
   { id: 'contacts', label: 'Contactos', to: '/contacts', icon: IconContacts },
   { id: 'companies', label: 'Empresas', to: '/companies', icon: IconCompanies },
 ] satisfies { id: SectionId, label: string, to: string, icon: Component }[]
-
-/** Accesos del panel de Contactos y Empresas (Deals tiene su propio panel). */
-const SECTION_LINKS: Record<SectionId, { label: string, to: string }[]> = {
-  deals: [],
-  contacts: [
-    { label: 'Todos los contactos', to: '/contacts' },
-    { label: 'Nuevo contacto', to: '/contacts/new' },
-  ],
-  companies: [
-    { label: 'Todas las empresas', to: '/companies' },
-    { label: 'Nueva empresa', to: '/companies/new' },
-  ],
-}
 
 /** Color de cada pipeline según su posición (los pipelines no guardan color). */
 const PIPELINE_COLORS = ['primary', 'accent', 'warning', 'info', 'secondary', 'error']
@@ -52,6 +42,7 @@ const creating = ref(false)
 // Carga de datos
 // #############
 const { data: pipelines } = await usePipelineList()
+const { data: savedViews } = await useViewList()
 
 // #############
 // Computed
@@ -94,9 +85,40 @@ const summary = computed(() => {
   )
 })
 
+/** Vistas de la sección: las por defecto primero (no editables) y luego las propias. */
+const sectionViews = computed(() => [...DEFAULT_VIEWS[section.value], ...savedViews.value.filter((v) => v.resource === section.value)])
+
+/** Vista aplicada en el listado abierto (?view=<id>; sin ella, la primera). Null fuera del listado. */
+const activeViewId = computed(() => {
+  if (route.path !== VIEW_RESOURCE_PATHS[section.value]) return null
+  const id = typeof route.query.view === 'string' ? route.query.view : null
+  return sectionViews.value.some((v) => v.id === id) ? id : sectionViews.value[0]?.id ?? null
+})
+
 // #############
 // Event handlers
 // #############
+const handleNewView = () => {
+  openViewDialog({ resource: section.value, pipelineId: activePipelineId.value })
+}
+
+const handleEditView = (view: ListView) => {
+  openViewDialog({ resource: view.resource, view, pipelineId: activePipelineId.value })
+}
+
+// Si se borra la vista abierta, el listado vuelve a la primera (por defecto)
+const handleDeleteView = async (view: ListView) => {
+  const ok = await confirm({ title: `¿Eliminar la vista "${view.name}"?`, message: 'Solo se borra la vista; los datos no cambian.', confirmLabel: 'Eliminar', danger: true })
+  if (!ok) return
+  try {
+    await viewsApi.remove(view.id)
+    toast.success(`Vista "${view.name}" eliminada`)
+    if (activeViewId.value === view.id) await navigateTo(viewLink(view.resource, DEFAULT_VIEWS[view.resource][0]!.id, activePipelineId.value))
+  } catch (e) {
+    toast.error(getErrorMessage(e, 'No se pudo eliminar la vista'))
+  }
+}
+
 // Crea el pipeline con las etapas por defecto y abre su configuración para nombrarlo
 const handleNewPipeline = async () => {
   if (creating.value) return
@@ -221,27 +243,39 @@ const handleNewPipeline = async () => {
             </ul>
           </section>
 
-          <!-- Accesos del pipeline abierto -->
-          <section v-if="activePipeline">
-            <div class="group-head">
-              <h3>Accesos</h3>
-            </div>
-            <ul class="menu menu-sm w-full p-0">
-              <li>
-                <NuxtLink :to="{ path: '/deals/new', query: { pipeline: activePipeline.id } }" :class="{ 'menu-active': route.path === '/deals/new' }">
-                  <IconPlus class="icon icon-sm" />
-                  Nuevo deal
-                </NuxtLink>
-              </li>
-              <li>
-                <NuxtLink :to="`/pipelines/${activePipeline.id}`" :class="{ 'menu-active': route.path.startsWith('/pipelines/') }">
-                  <IconSettings class="icon icon-sm" />
-                  Configurar pipeline
-                </NuxtLink>
-              </li>
-            </ul>
-          </section>
+        </template>
 
+        <!-- Vistas: filtros guardados del listado -->
+        <section>
+          <div class="group-head">
+            <h3>Vistas</h3>
+            <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label="Nueva vista" title="Nueva vista" @click="handleNewView">
+              <IconPlus class="icon icon-sm" />
+            </button>
+          </div>
+          <ul class="views">
+            <li v-for="view in sectionViews" :key="view.id" class="view-item">
+              <NuxtLink
+                :to="viewLink(view.resource, view.id, activePipelineId)"
+                class="view-link"
+                :class="{ 'is-active': activeViewId === view.id }"
+                :aria-current="activeViewId === view.id ? 'page' : undefined"
+              >
+                <span class="view-name">{{ view.name }}</span>
+              </NuxtLink>
+              <span v-if="!view.builtIn" class="view-actions">
+                <button type="button" class="btn btn-ghost btn-square btn-xs" :aria-label="`Editar ${view.name}`" title="Editar" @click="handleEditView(view)">
+                  <IconPencil class="icon icon-sm" />
+                </button>
+                <button type="button" class="btn btn-ghost btn-square btn-xs text-error" :aria-label="`Eliminar ${view.name}`" title="Eliminar" @click="handleDeleteView(view)">
+                  <IconTrash class="icon icon-sm" />
+                </button>
+              </span>
+            </li>
+          </ul>
+        </section>
+
+        <template v-if="section === 'deals'">
           <!-- Resumen -->
           <footer class="summary">
             <p class="summary-label">{{ summary.label }}</p>
@@ -252,17 +286,6 @@ const handleNewPipeline = async () => {
             </p>
           </footer>
         </template>
-
-        <!-- Contactos y Empresas -->
-        <ul v-else class="menu menu-sm w-full p-0">
-          <li v-for="link in SECTION_LINKS[section]" :key="link.to">
-            <NuxtLink :to="link.to" :class="{ 'menu-active': route.path === link.to }">
-              <IconPlus v-if="link.to.endsWith('/new')" class="icon icon-sm" />
-              <component :is="currentSection.icon" v-else class="icon icon-sm" />
-              {{ link.label }}
-            </NuxtLink>
-          </li>
-        </ul>
       </div>
     </aside>
   </div>
@@ -533,6 +556,62 @@ const handleNewPipeline = async () => {
   padding: 0.5rem 0.625rem;
   font-size: 0.8125rem;
   color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+}
+
+/* Vistas */
+.views {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.view-item {
+  position: relative;
+}
+
+.view-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--radius-field);
+  font-size: 0.875rem;
+  transition: background 150ms ease;
+}
+
+.view-link:hover {
+  background: var(--color-base-200);
+}
+
+.view-link.is-active {
+  background: color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100));
+  font-weight: 600;
+}
+
+.view-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Editar y borrar (solo vistas propias): aparecen al pasar el mouse */
+.view-actions {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  display: flex;
+  translate: 0 -50%;
+  border-radius: var(--radius-field);
+  background: var(--color-base-200);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.view-item:hover .view-actions,
+.view-actions:focus-within {
+  opacity: 1;
 }
 
 /* Resumen al pie del panel */

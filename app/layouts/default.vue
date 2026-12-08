@@ -35,6 +35,7 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
 
       <AppToaster />
       <AppConfirmDialog />
+      <AppViewDialog />
     </div>
 
     <!-- Riel de secciones + panel de la sección (en móvil, como drawer) -->

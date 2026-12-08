@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { pgTable, uuid, text, integer, doublePrecision, timestamp, date, boolean, jsonb, index, uniqueIndex, check, primaryKey } from 'drizzle-orm/pg-core'
 import type { ContactValue } from '../../shared/types/crm'
+import type { FilterRule } from '../../shared/utils/filters'
 
 /** Embudo de ventas: cada uno tiene sus propias etapas. */
 export const pipelines = pgTable('pipelines', {
@@ -144,4 +145,23 @@ export const notes = pgTable('notes', {
   index('notes_contact_id_idx').on(t.contactId),
   index('notes_company_id_idx').on(t.companyId),
   index('notes_author_id_idx').on(t.authorId),
+])
+
+/**
+ * Vistas guardadas de un listado (deals, contactos o empresas): un conjunto de
+ * filtros con nombre, de cada usuario. Las vistas por defecto no están aquí:
+ * viven en shared/utils/views.ts y no se pueden editar ni borrar.
+ */
+export const savedViews = pgTable('saved_views', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  // 'deals' | 'contacts' | 'companies' (VIEW_RESOURCES)
+  resource: text('resource').notNull(),
+  name: text('name').notNull(),
+  // FilterRule[] de shared/utils/filters.ts
+  filters: jsonb('filters').$type<FilterRule[]>().default(sql`'[]'::jsonb`).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+  check('saved_views_resource_valid', sql`${t.resource} in ('deals', 'contacts', 'companies')`),
+  index('saved_views_user_id_idx').on(t.userId),
 ])

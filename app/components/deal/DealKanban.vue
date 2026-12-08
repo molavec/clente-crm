@@ -12,7 +12,7 @@ const POSITION_GAP = 1000
 // #############
 // Props & emits
 // #############
-defineProps<{ stages: BoardStage[] }>()
+const props = defineProps<{ stages: BoardStage[] }>()
 
 const emit = defineEmits<{
   move: [payload: { deal: BoardDeal, stageId: string, position: number }]
@@ -22,7 +22,9 @@ const emit = defineEmits<{
 // #############
 // Estado reactivo
 // #############
-const boardRef = ref<HTMLElement>()
+const scrollRef = ref<{ viewport: HTMLElement | undefined }>()
+// El elemento que desplaza es el viewport de AppScrollArea
+const boardRef = computed(() => scrollRef.value?.viewport)
 
 // #############
 // Composables
@@ -33,15 +35,17 @@ const boardRef = ref<HTMLElement>()
 const { spaceHeld, panning, overflowing } = useDragScroll(boardRef)
 
 // #############
+// Computed
+// #############
+const colors = computed(() => stageColors(props.stages))
+
+// #############
 // Funciones
 // #############
 const stageTotal = (stage: BoardStage) => stage.deals.reduce((sum, deal) => sum + deal.value, 0)
 
-/** Ganado en verde y Perdido en rojo como acento de la columna; las abiertas usan el borde neutro. */
-const stageAccent = (stage: BoardStage) => {
-  const tone = stageTone(stage.outcome)
-  return tone ? { '--stage-accent': `var(--color-${tone})` } : {}
-}
+/** Acento de la columna: verde de claro a oscuro según avanza la etapa; Ganado verde y Perdido rojo. */
+const stageAccent = (stage: BoardStage) => ({ '--stage-accent': colors.value[stage.id] })
 
 /** Indexación fraccionaria: la posición nueva queda entre las vecinas. */
 const positionBetween = (prev?: number, next?: number) => {
@@ -75,10 +79,13 @@ const handleDrop = (evt: SortableEvent, stage: BoardStage) => {
 </script>
 
 <template>
-  <div
-    ref="boardRef"
-    class="board"
-    :class="{ 'is-pan-ready': spaceHeld, 'is-panning': panning }"
+  <!-- Scroll horizontal con la barra arriba; cada columna con su scroll vertical -->
+  <AppScrollArea
+    ref="scrollRef"
+    axis="x"
+    bar="start"
+    class="kanban"
+    :viewport-class="['board', { 'is-pan-ready': spaceHeld, 'is-panning': panning }]"
   >
     <div
       v-for="stage in stages"
@@ -93,37 +100,39 @@ const handleDrop = (evt: SortableEvent, stage: BoardStage) => {
         </p>
       </header>
 
-      <VueDraggable
-        v-model="stage.deals"
-        group="deals"
-        :animation="150"
-        :disabled="spaceHeld"
-        ghost-class="ghost"
-        class="dropzone"
-        @add="(evt: SortableEvent) => handleDrop(evt, stage)"
-        @update="(evt: SortableEvent) => handleDrop(evt, stage)"
-      >
-        <DealCard
-          v-for="deal in stage.deals"
-          :key="deal.id"
-          :deal="deal"
-          @click="emit('open', deal.id)"
-          @keydown.enter="emit('open', deal.id)"
-        />
-      </VueDraggable>
+      <AppScrollArea class="column-scroll" viewport-class="column-viewport">
+        <VueDraggable
+          v-model="stage.deals"
+          group="deals"
+          :animation="150"
+          :disabled="spaceHeld"
+          ghost-class="ghost"
+          class="dropzone"
+          @add="(evt: SortableEvent) => handleDrop(evt, stage)"
+          @update="(evt: SortableEvent) => handleDrop(evt, stage)"
+        >
+          <DealCard
+            v-for="deal in stage.deals"
+            :key="deal.id"
+            :deal="deal"
+            @click="emit('open', deal.id)"
+            @keydown.enter="emit('open', deal.id)"
+          />
+        </VueDraggable>
+      </AppScrollArea>
     </div>
-  </div>
+  </AppScrollArea>
   <p v-if="overflowing" class="pan-hint">
     Mantén <kbd class="kbd kbd-xs">Espacio</kbd> y arrastra para desplazarte
   </p>
 </template>
 
 <style scoped>
-.board {
+/* El viewport de AppScrollArea es el tablero: arriba deja aire para la línea de scroll */
+.kanban :deep(.board) {
   display: flex;
   gap: 0.75rem;
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
+  padding-top: 0.75rem;
 }
 
 /* Las columnas se reparten el ancho; recién bajo 11rem aparece scroll */
@@ -160,9 +169,17 @@ const handleDrop = (evt: SortableEvent, stage: BoardStage) => {
   text-overflow: ellipsis;
 }
 
-.dropzone {
+/* La línea vertical cae en el padding de la columna, no sobre las tarjetas */
+.column-scroll {
   flex: 1;
-  overflow-y: auto;
+  margin-inline: -0.5rem;
+}
+
+.column-scroll :deep(.column-viewport) {
+  padding-inline: 0.5rem;
+}
+
+.dropzone {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -170,13 +187,13 @@ const handleDrop = (evt: SortableEvent, stage: BoardStage) => {
 }
 
 /* Modo paneo: cursor de mano en todo el tablero, incluidas las tarjetas */
-.is-pan-ready,
-.is-pan-ready :deep(*) {
+.kanban :deep(.is-pan-ready),
+.kanban :deep(.is-pan-ready *) {
   cursor: grab !important;
 }
 
-.is-panning,
-.is-panning :deep(*) {
+.kanban :deep(.is-panning),
+.kanban :deep(.is-panning *) {
   cursor: grabbing !important;
   user-select: none;
 }
