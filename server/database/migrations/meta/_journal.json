@@ -50,6 +50,41 @@
       "when": 1796733820440,
       "tag": "0006_curved_captain_cross",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796736021253,
+      "tag": "0007_sleepy_screwball",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796736652658,
+      "tag": "0008_volatile_queen_noir",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796736947017,
+      "tag": "0009_long_forgotten_one",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796738636779,
+      "tag": "0010_dashing_mulholland_black",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796739507153,
+      "tag": "0011_purple_quasimodo",
+      "breakpoints": true
     }
   ]
 }

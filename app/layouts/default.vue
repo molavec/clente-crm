@@ -1,13 +1,62 @@
 <script setup lang="ts">
-const drawerOpen = ref(false)
+// #############
+// Composables
+// #############
 const route = useRoute()
+const toast = useToast()
+const pipelinesApi = usePipelines()
 
-// En móvil el sidebar es un drawer: se cierra al navegar
-watch(() => route.fullPath, () => (drawerOpen.value = false))
+// #############
+// Estado reactivo
+// #############
+const drawerOpen = ref(false)
+const creating = ref(false)
 
+// #############
+// Carga de datos
+// #############
+const { data: pipelines } = await usePipelineList()
+
+// #############
+// Computed
+// #############
 // Activo por sección (incluye detalle, nuevo y editar): el active-class de
 // NuxtLink solo marca la ruta exacta porque las páginas no están anidadas
 const section = computed(() => route.path.split('/')[1] ?? '')
+
+/** Pipeline del tablero abierto: el de ?pipeline=<id> o, sin él, el primero. */
+const boardPipelineId = computed(() => {
+  if (route.path !== '/deals') return null
+  return typeof route.query.pipeline === 'string' ? route.query.pipeline : pipelines.value[0]?.id ?? null
+})
+
+/** Pipeline cuya configuración está abierta (/pipelines/<id>). */
+const settingsPipelineId = computed(() => (section.value === 'pipelines' ? String(route.params.id ?? '') : null))
+
+// #############
+// Watchers
+// #############
+// En móvil el sidebar es un drawer: se cierra al navegar
+watch(() => route.fullPath, () => (drawerOpen.value = false))
+
+// #############
+// Event handlers
+// #############
+// Crea el pipeline con las etapas por defecto y abre su configuración para nombrarlo
+const handleNewPipeline = async () => {
+  if (creating.value) return
+  creating.value = true
+  try {
+    const pipeline = await pipelinesApi.create()
+    await refreshPipelineList()
+    toast.success(`Pipeline "${pipeline.name}" creado con las etapas por defecto`)
+    await navigateTo(`/pipelines/${pipeline.id}`)
+  } catch (e) {
+    toast.error(getErrorMessage(e, 'No se pudo crear el pipeline'))
+  } finally {
+    creating.value = false
+  }
+}
 </script>
 
 <template>
@@ -20,7 +69,7 @@ const section = computed(() => route.path.split('/')[1] ?? '')
         <label for="app-drawer" class="btn btn-square btn-ghost" aria-label="Abrir menú">
           <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
         </label>
-        <span class="font-bold ml-2">Mini CRM</span>
+        <span class="font-bold ml-2">Nuxt CRM</span>
       </header>
 
       <main class="content">
@@ -28,13 +77,13 @@ const section = computed(() => route.path.split('/')[1] ?? '')
       </main>
 
       <AppToaster />
-      <ConfirmDialog />
+      <AppConfirmDialog />
     </div>
 
     <div class="drawer-side z-20">
       <label for="app-drawer" class="drawer-overlay" aria-label="Cerrar menú" />
       <aside class="sidebar bg-base-100 border-r border-base-300">
-        <NuxtLink to="/deals" class="brand">Mini CRM</NuxtLink>
+        <NuxtLink to="/deals" class="brand">Nuxt CRM</NuxtLink>
 
         <ul class="menu w-full">
           <li>
@@ -43,10 +92,15 @@ const section = computed(() => route.path.split('/')[1] ?? '')
                 <svg class="icon" viewBox="0 0 24 24"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z" /></svg>
                 Deals
               </summary>
-              <!-- Submenú de funnels: por ahora solo existe el pipeline principal -->
+              <!-- Submenú de funnels: cada pipeline abre su tablero (la configuración se abre desde el ⚙ del tablero) -->
               <ul>
+                <li v-for="p in pipelines" :key="p.id">
+                  <NuxtLink :to="{ path: '/deals', query: { pipeline: p.id } }" class="min-w-0" :class="{ 'menu-active': boardPipelineId === p.id || settingsPipelineId === p.id }">
+                    <span class="truncate">{{ p.name }}</span>
+                  </NuxtLink>
+                </li>
                 <li>
-                  <NuxtLink to="/deals" :class="{ 'menu-active': section === 'deals' }">Pipeline principal</NuxtLink>
+                  <button type="button" class="new-pipeline" :disabled="creating" @click="handleNewPipeline">+ Nuevo pipeline</button>
                 </li>
               </ul>
             </details>
@@ -98,5 +152,15 @@ const section = computed(() => route.path.split('/')[1] ?? '')
   stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Acción secundaria del submenú: tenue hasta pasar el cursor */
+.new-pipeline {
+  color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+}
+
+.new-pipeline:hover,
+.new-pipeline:focus-visible {
+  color: var(--color-base-content);
 }
 </style>

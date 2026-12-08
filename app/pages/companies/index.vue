@@ -1,9 +1,22 @@
 <script setup lang="ts">
+// #############
+// Composables
+// #############
 useHead({ title: 'Empresas' })
 
+// #############
+// Estado reactivo
+// #############
 const search = ref('')
-const { data: companies, error } = await useFetch<CompanyRow[]>('/api/companies', { default: () => [] })
 
+// #############
+// Carga de datos
+// #############
+const { data: companies, error } = await useCompanyList()
+
+// #############
+// Computed
+// #############
 const filtered = computed(() => {
   return companies.value.filter((c) => matchesSearch(search.value, [c.name, c.industry, c.website]))
 })

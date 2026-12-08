@@ -10,7 +10,7 @@ interface ConfirmState extends ConfirmOptions {
 }
 
 /**
- * Diálogo de confirmación global (lo muestra <ConfirmDialog> desde el layout).
+ * Diálogo de confirmación global (lo muestra <AppConfirmDialog> desde el layout).
  * Uso: if (await confirm({ title: '¿Eliminar?' })) { ... }
  */
 export function useConfirm() {

@@ -1,0 +1,50 @@
+// Deals: tablero, ficha, actividad, etapas y responsables, y las acciones sobre ellos.
+
+/**
+ * Tablero: etapas con sus deals, de un pipeline (o de todos si no se indica).
+ * deep: el drag & drop modifica las listas por dentro.
+ */
+export const useBoard = (pipelineId: MaybeRefOrGetter<string | undefined> = undefined, options: LoadOptions = {}) =>
+  useFetch<BoardStage[]>('/api/board', {
+    ...options,
+    query: { pipelineId: computed(() => toValue(pipelineId)) },
+    deep: true,
+    default: () => [],
+  })
+
+/** Ficha de un deal (con etapa, responsable y contactos). */
+export const useDeal = (id: MaybeRefOrGetter<string | null>, options: LoadOptions = {}) =>
+  useFetch<DealDetail>(() => `/api/deals/${toValue(id)}`, options)
+
+/** Historial de un deal. */
+export const useDealActivities = (dealId: MaybeRefOrGetter<string>) =>
+  useFetch<Activity[]>(() => `/api/deals/${toValue(dealId)}/activities`, { default: () => [] })
+
+/** Etapas en orden, de un pipeline (o de todos si no se indica). */
+export const useStages = (pipelineId: MaybeRefOrGetter<string | undefined> = undefined, options: LoadOptions = {}) =>
+  useFetch<Stage[]>('/api/stages', {
+    ...options,
+    query: { pipelineId: computed(() => toValue(pipelineId)) },
+    default: () => [],
+  })
+
+/** Personas que pueden ser responsables de un deal. */
+export const useUsers = () => useFetch<UserRef[]>('/api/users', { default: () => [] })
+
+/**
+ * Acciones sobre deals.
+ * 'as string': Nitro confunde /api/deals/${id} con /api/deals/move (solo PATCH) al tipar la respuesta.
+ */
+export const useDeals = () => ({
+  create: (body: Payload) => $fetch<BoardDeal>('/api/deals', { method: 'POST', body }),
+  update: (id: string, body: Payload) => $fetch(`/api/deals/${id}` as string, { method: 'PATCH', body }),
+  remove: (id: string) => $fetch(`/api/deals/${id}` as string, { method: 'DELETE' }),
+  move: (dealId: string, stageId: string, position?: number) =>
+    $fetch('/api/deals/move', { method: 'PATCH', body: { dealId, stageId, position } }),
+  addContact: (dealId: string, contactId: string) =>
+    $fetch(`/api/deals/${dealId}/contacts`, { method: 'POST', body: { contactId } }),
+  removeContact: (dealId: string, contactId: string) =>
+    $fetch(`/api/deals/${dealId}/contacts/${contactId}`, { method: 'DELETE' }),
+  setPrimaryContact: (dealId: string, contactId: string) =>
+    $fetch(`/api/deals/${dealId}/contacts/${contactId}`, { method: 'PATCH', body: { isPrimary: true } }),
+})

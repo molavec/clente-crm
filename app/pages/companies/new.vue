@@ -1,13 +1,24 @@
 <script setup lang="ts">
+// #############
+// Composables
+// #############
 useHead({ title: 'Nueva empresa' })
 
 const toast = useToast()
+const companies = useCompanies()
+
+// #############
+// Estado reactivo
+// #############
 const saving = ref(false)
 
-async function create(value: { name: string, website: string, industry: string }) {
+// #############
+// Event handlers
+// #############
+const create = async (value: { name: string, website: string, industry: string }) => {
   saving.value = true
   try {
-    const company = await $fetch<Company>('/api/companies', { method: 'POST', body: value })
+    const company = await companies.create(value)
     toast.success(`Empresa "${company.name}" creada`)
     await navigateTo(`/companies/${company.id}`)
   } catch (e) {

@@ -8,16 +8,6 @@ z.config(z.locales.es())
  * Esquemas de entrada compartidos entre la API REST (z.object(shape))
  * y las herramientas MCP (inputSchema: shape).
  */
-export const createDealShape = {
-  title: z.string().trim().min(1).describe('Título del negocio o proyecto'),
-  value: z.number().int().min(0).optional().describe('Valor estimado en moneda local (entero)'),
-  stageId: z.uuid().describe('UUID de la etapa inicial'),
-  contactId: z.uuid().optional().describe('UUID de un contacto existente (tiene prioridad sobre contactName)'),
-  contactName: z.string().trim().min(1).optional().describe('Nombre completo de un contacto nuevo, si no se pasa contactId (la primera palabra es el nombre y el resto los apellidos)'),
-  contactEmail: z.email().optional().describe('Correo electrónico del contacto nuevo'),
-  company: z.string().trim().min(1).optional().describe('Empresa del contacto nuevo (se reutiliza si ya existe, si no se crea)'),
-}
-
 export const moveDealShape = {
   dealId: z.uuid().describe('UUID del deal a mover'),
   stageId: z.uuid().describe('UUID de la etapa destino'),
@@ -25,13 +15,14 @@ export const moveDealShape = {
   note: z.string().trim().min(1).optional().describe('Nota de seguimiento que queda en el historial'),
 }
 
-export const createDealSchema = z.object(createDealShape)
 export const moveDealSchema = z.object(moveDealShape)
 
-export type CreateDealInput = z.infer<typeof createDealSchema>
 export type MoveDealInput = z.infer<typeof moveDealSchema>
 
 export const idParamSchema = z.object({ id: z.uuid() })
+export const dealContactParamsSchema = z.object({ id: z.uuid(), contactId: z.uuid() })
+export const addDealContactSchema = z.object({ contactId: z.uuid() })
+export const setPrimarySchema = z.object({ isPrimary: z.literal(true, 'Solo se puede marcar como principal') })
 
 export const noteTargetType = z.enum(['deal', 'contact', 'company'])
 
@@ -113,24 +104,77 @@ export const companySchema = z.object({
   name: z.string().trim().min(1, 'El nombre es obligatorio').max(200),
   website: optionalText(500),
   industry: optionalText(100),
+  size: labelEnum(COMPANY_SIZES).nullable().optional(),
   emails: plainList(emailValue, dedupeKey.email),
   phones: plainList(phoneValue, dedupeKey.phone),
   address: optionalText(500),
 })
 export const companyUpdateSchema = companySchema.partial()
 
+/** Etiquetas: sin vacías ni repetidas (sin distinguir mayúsculas), en orden. */
+const tagList = valueList(z.string().trim().max(40, 'Etiqueta de máximo 40 caracteres'), (t) => t, (t) => t.toLowerCase())
+
+/**
+ * Datos de seguimiento de un deal: compartidos por la edición (PATCH) y la
+ * creación (API y herramienta MCP create-lead).
+ */
+const dealDetailsShape = {
+  probability: z.number().int().min(0, 'Entre 0 y 100').max(100, 'Entre 0 y 100').nullable()
+    .describe('Probabilidad de cierre en % (0–100)'),
+  expectedCloseDate: z.iso.date('Fecha inválida (AAAA-MM-DD)').nullable()
+    .describe('Fecha estimada de cierre, AAAA-MM-DD'),
+  source: labelEnum(DEAL_SOURCES).nullable()
+    .describe(`Origen del lead: ${Object.keys(DEAL_SOURCES).join(', ')}`),
+  tags: tagList.describe('Etiquetas libres del deal (p. ej. ["Q1", "Infraestructura"])'),
+}
+
 export const dealUpdateSchema = z.object({
   title: z.string().trim().min(1, 'El título es obligatorio').max(300),
   value: z.number().int().min(0),
   stageId: z.uuid(),
-  contactId: z.uuid().nullable(),
+  ownerId: z.uuid().nullable(),
+  ...dealDetailsShape,
 }).partial()
+
+/** Alta de deal: lo usan la API REST (z.object) y la herramienta MCP create-lead (inputSchema). */
+export const createDealShape = {
+  title: z.string().trim().min(1).describe('Título del negocio o proyecto'),
+  value: z.number().int().min(0).optional().describe('Valor estimado en moneda local (entero)'),
+  stageId: z.uuid().describe('UUID de la etapa inicial'),
+  contactId: z.uuid().optional().describe('UUID de un contacto existente (tiene prioridad sobre contactName)'),
+  contactName: z.string().trim().min(1).optional().describe('Nombre completo de un contacto nuevo, si no se pasa contactId (la primera palabra es el nombre y el resto los apellidos)'),
+  contactEmail: z.email().optional().describe('Correo electrónico del contacto nuevo'),
+  company: z.string().trim().min(1).optional().describe('Empresa del contacto nuevo (se reutiliza si ya existe, si no se crea)'),
+  probability: dealDetailsShape.probability.optional(),
+  expectedCloseDate: dealDetailsShape.expectedCloseDate.optional(),
+  source: dealDetailsShape.source.optional(),
+  tags: dealDetailsShape.tags,
+}
+
+export const createDealSchema = z.object(createDealShape)
+
+/** Pipelines y sus etapas. */
+const pipelineName = z.string().trim().min(1, 'El nombre es obligatorio').max(100, 'Máximo 100 caracteres')
+export const createPipelineSchema = z.object({ name: pipelineName.optional() })
+export const pipelineUpdateSchema = z.object({ name: pipelineName })
+export const pipelineQuerySchema = z.object({ pipelineId: z.uuid().optional() })
+
+export const stageSchema = z.object({
+  name: z.string().trim().min(1, 'El nombre es obligatorio').max(60, 'Máximo 60 caracteres'),
+})
+export const stageUpdateSchema = stageSchema
+export const stageOrderSchema = z.object({
+  stageIds: z.array(z.uuid()).min(1, 'Indica el orden de las etapas'),
+})
+export type CreateDealInput = z.infer<typeof createDealSchema>
 
 export type ContactInput = z.infer<typeof contactSchema>
 export type ContactUpdateInput = z.infer<typeof contactUpdateSchema>
 export type CompanyInput = z.infer<typeof companySchema>
 export type CompanyUpdateInput = z.infer<typeof companyUpdateSchema>
 export type DealUpdateInput = z.infer<typeof dealUpdateSchema>
+export type StageInput = z.infer<typeof stageSchema>
+export type StageUpdateInput = z.infer<typeof stageUpdateSchema>
 
 /**
  * Valida con Zod y responde 400 con el primer error como statusMessage legible
@@ -152,6 +196,10 @@ export function parseWith<T extends z.ZodType>(schema: T, input: unknown): z.inf
 
 export async function readBodyAs<T extends z.ZodType>(event: H3Event, schema: T) {
   return parseWith(schema, await readBody(event))
+}
+
+export function queryAs<T extends z.ZodType>(event: H3Event, schema: T) {
+  return parseWith(schema, getQuery(event))
 }
 
 export function routeParamsAs<T extends z.ZodType>(event: H3Event, schema: T) {

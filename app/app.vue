@@ -1,5 +1,8 @@
 <script setup lang="ts">
-useHead({ titleTemplate: (title) => (title ? `${title} · Mini CRM` : 'Mini CRM') })
+// #############
+// Composables
+// #############
+useHead({ titleTemplate: (title) => (title ? `${title} · nuxtcrm` : 'nuxtcrm') })
 </script>
 
 <template>

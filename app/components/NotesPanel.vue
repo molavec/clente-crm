@@ -1,4 +1,12 @@
 <script setup lang="ts">
+// #############
+// Composables
+// #############
+const notesApi = useNotes()
+
+// #############
+// Props & emits
+// #############
 const props = defineProps<{
   /** Endpoint de notas, p. ej. /api/contacts/<id>/notes (GET lista, POST crea). */
   url: string
@@ -6,20 +14,27 @@ const props = defineProps<{
   showSource?: boolean
 }>()
 
+// #############
+// Estado reactivo
+// #############
 const content = ref('')
 const saving = ref(false)
 const error = ref('')
 
-const { data: notes, pending, error: loadError, refresh } = await useFetch<Note[]>(() => props.url, {
-  default: () => [],
-})
+// #############
+// Carga de datos
+// #############
+const { data: notes, pending, error: loadError, refresh } = await useNoteList(() => props.url)
 
-async function addNote() {
+// #############
+// Event handlers
+// #############
+const addNote = async () => {
   if (!content.value.trim()) return
   saving.value = true
   error.value = ''
   try {
-    await $fetch(props.url, { method: 'POST', body: { content: content.value } })
+    await notesApi.create(props.url, content.value)
     content.value = ''
     await refresh()
   } catch (e) {

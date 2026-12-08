@@ -5,6 +5,8 @@ export interface Company {
   name: string
   website: string | null
   industry: string | null
+  /** Clave de COMPANY_SIZES. */
+  size: string | null
   emails: string[]
   phones: string[]
   /** Correo principal (columna generada: el primero de emails). */
@@ -43,19 +45,35 @@ export interface BoardDeal {
   title: string
   value: number
   stageId: string
-  contactId: string | null
   position: number
+  /** Probabilidad de cierre en % (0–100). */
+  probability: number | null
+  /** Cierre estimado, 'AAAA-MM-DD'. */
+  expectedCloseDate: string | null
+  ownerId: string | null
+  /** Clave de DEAL_SOURCES. */
+  source: string | null
+  tags: string[]
   createdAt: string
   updatedAt: string
+  /** Contacto principal del deal. */
   contact: Contact | null
+  /** Empresa del contacto principal (un deal no tiene empresa propia). */
   company: Company | null
 }
 
-export interface BoardStage {
+/** Etapa de cierre: 'won' (ganado) o 'lost' (perdido); null si está abierta. */
+export type StageOutcome = 'won' | 'lost' | null
+
+export interface Stage {
   id: string
+  pipelineId: string
   name: string
-  color: string
   order: number
+  outcome: StageOutcome
+}
+
+export interface BoardStage extends Stage {
   deals: BoardDeal[]
 }
 
@@ -84,7 +102,7 @@ export interface CompanyRow {
 export interface StageRef {
   id: string
   name: string
-  color: string
+  outcome: StageOutcome
 }
 
 export interface Note {
@@ -97,8 +115,44 @@ export interface Note {
   deal: { id: string, title: string } | null
 }
 
+export interface UserRef {
+  id: string
+  name: string
+}
+
+/** Contacto que participa en un deal. */
+export interface DealContact extends Contact {
+  isPrimary: boolean
+  company: { id: string, name: string } | null
+}
+
+/** Pipeline en el menú y los selectores. */
+export interface PipelineRow {
+  id: string
+  name: string
+  order: number
+  dealCount: number
+}
+
+export interface PipelineStage extends Stage {
+  dealCount: number
+}
+
+/** Pipeline con sus etapas (vista de configuración). */
+export interface PipelineDetail {
+  id: string
+  name: string
+  order: number
+  createdAt: string
+  stages: PipelineStage[]
+}
+
 export interface DealDetail extends BoardDeal {
   stage: StageRef
+  pipeline: { id: string, name: string }
+  owner: UserRef | null
+  /** Todos los contactos del deal: el principal primero. */
+  contacts: DealContact[]
 }
 
 export interface ContactDetail extends Contact {
@@ -108,7 +162,8 @@ export interface ContactDetail extends Contact {
 
 export interface CompanyDetail extends Company {
   contacts: { id: string, name: string, email: string | null, phone: string | null, dealCount: number }[]
-  deals: { id: string, title: string, value: number, stage: StageRef, contact: { id: string, name: string } }[]
+  /** Deals en que participa algún contacto de la empresa, con su contacto principal. */
+  deals: { id: string, title: string, value: number, stage: StageRef, contact: { id: string, name: string } | null }[]
 }
 
 export interface Activity {

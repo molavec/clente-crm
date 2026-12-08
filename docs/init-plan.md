@@ -1,4 +1,4 @@
-# Planificación Técnica: Mini CRM (Kanban + Lista) con Nuxt, PostgreSQL y MCP
+# Planificación Técnica: nuxtcrm, mini CRM (Kanban + Lista) con Nuxt, PostgreSQL y MCP
 
 Este documento consolida la arquitectura, el alcance del MVP, el modelo de datos y los pasos de implementación inicial para construir un CRM mínimo con vistas **Kanban (tipo Trello)** y **Lista**, estilizado con **daisyUI**, impulsado por **PostgreSQL + Drizzle ORM** y operable tanto por humanos (UI / API REST) como por agentes de IA mediante **`@nuxtjs/mcp-toolkit`**.
 
@@ -47,9 +47,9 @@ El punto fuerte de esta arquitectura es que **Nitro centraliza la lógica de neg
 ## 3. Alcance del MVP
 
 ### Módulos Funcionales
-1. **Gestión de Pipeline (Kanban):** Columnas configurables por etapa con conteo y drag & drop fluido usando indexación fraccionaria (`doublePrecision`) para evitar reordenamientos masivos en la base de datos.
+1. **Gestión de Pipelines (Kanban):** Varios pipelines, cada uno con sus etapas configurables (nombre y orden; Ganado/Perdido fijas al final), columnas con conteo y drag & drop fluido usando indexación fraccionaria (`doublePrecision`) para evitar reordenamientos masivos en la base de datos.
 2. **Vista de Lista:** Tabla responsiva sincronizada con el mismo estado del tablero para lectura rápida, ordenamiento y filtrado.
-3. **Gestión de Empresas, Contactos y Deals:** Las empresas (`companies`) tienen su propia tabla; una empresa puede tener muchos contactos (`contacts.companyId`) y un contacto puede tener muchos deals (cada deal referencia como máximo a un contacto vía `deals.contactId`, que es **opcional**: un deal puede existir sin contacto). La empresa de un deal se obtiene a través de su contacto; un deal sin contacto no tiene empresa.
+3. **Gestión de Empresas, Contactos y Deals:** Las empresas (`companies`) tienen su propia tabla; una empresa puede tener muchos contactos (`contacts.companyId`) y un deal puede tener **varios contactos** (tabla `deal_contacts`, muchos a muchos), uno marcado como **principal** (`is_primary`, como máximo uno por deal). Un deal puede existir sin contactos. La empresa de un deal es la de su contacto principal; un deal sin contactos no tiene empresa.
 4. **Historial de Actividades:** Registro automático de eventos del sistema (creación, cambios de etapa, acciones de agentes MCP) en `activities`.
 5. **Capa MCP Nativa:** Exposición de herramientas tipadas con Zod y recursos del pipeline protegidos por Bearer Token.
 6. **Notas:** Notas de texto sobre deals, contactos y empresas en una sola tabla (`notes`), firmadas por su autor (`users`). Ver la iteración *Notas* en la sección 5.
@@ -64,45 +64,47 @@ El punto fuerte de esta arquitectura es que **Nitro centraliza la lógica de neg
 ## 4. Estructura de Directorios
 
 ```text
-mini-crm/
+nuxtcrm/
 ├── app/
-│   ├── assets/
-│   │   └── css/
-│   │       └── main.css               # Configuración Tailwind v4 + daisyUI
-│   ├── components/
-│   │   ├── KanbanBoard.vue            # Tablero con drag & drop (vue-draggable-plus)
-│   │   ├── DealCard.vue               # Tarjeta de oportunidad
-│   │   ├── DealsTable.vue             # Vista de lista
-│   │   └── NewDealModal.vue           # Formulario de creación
-│   ├── utils/
-│   │   └── format.ts                  # formatMoney (Intl.NumberFormat)
-│   └── app.vue                        # Interfaz dual (Kanban + Lista)
+│   ├── assets/css/main.css            # Tailwind v4 + daisyUI (temas, .fact-list, foco de inputs)
+│   ├── components/                    # Agrupados por prefijo: deal/DealCard.vue → <DealCard>
+│   │   ├── app/                       # AppBreadcrumbs, AppToaster, AppConfirmDialog, AppDrawer, AppAvatar
+│   │   ├── company/                   # CompanyForm
+│   │   ├── contact/                   # ContactForm, ContactLinkDrawer, ContactValues{Field,Input,List}
+│   │   ├── deal/                      # DealKanban, DealTable, DealCard, DealDrawer, DealForm, DealStageBar,
+│   │   │                              # DealActivity, DealContactItem, DealLinkDrawer
+│   │   ├── detail/                    # DetailHeader, DetailFigures (encabezado de las fichas)
+│   │   ├── icon/                      # IconStar, IconTrash, IconSettings
+│   │   ├── inline/                    # InlineField, InlineSelect, InlineTags (edición en el lugar)
+│   │   └── NotesPanel.vue
+│   ├── composables/                   # Datos por recurso: useDeals, useContacts, useCompanies,
+│   │                                  # usePipelines, useNotes (+ useToast, useConfirm, useDragScroll)
+│   ├── layouts/default.vue            # Sidebar (submenú de pipelines) + contenido
+│   ├── pages/                         # deals/, contacts/, companies/, pipelines/[id].vue
+│   └── utils/                         # format.ts (dinero, fechas, iniciales), pipelines.ts
 ├── shared/
-│   └── types/crm.ts                   # Tipos compartidos frontend/servidor
+│   ├── types/crm.ts                   # Tipos compartidos frontend/servidor
+│   └── utils/                         # names.ts, contact-values.ts, deal-options.ts (orígenes, tamaños, color de etapa)
 ├── server/
 │   ├── database/
-│   │   ├── schema.ts                  # Esquema Drizzle (stages, companies, contacts, deals, activities)
-│   │   ├── seed.ts                    # Script de seed (etapas por defecto)
-│   │   └── migrations/                # Migraciones generadas por drizzle-kit
+│   │   ├── schema.ts                  # pipelines, stages, companies, contacts, deals, deal_contacts,
+│   │   │                              # activities, notes, users
+│   │   ├── default-stages.ts          # Etapas con las que nace cada pipeline
+│   │   ├── seed.ts                    # Pipeline principal + usuarios
+│   │   └── migrations/                # Migraciones generadas por drizzle-kit (0000–0011)
 │   ├── utils/
 │   │   ├── db.ts                      # useDb(): conexión perezosa desde runtimeConfig
-│   │   ├── validation.ts              # Esquemas Zod compartidos (REST + MCP)
-│   │   └── crm.service.ts             # Funciones CRUD y lógica del pipeline
-│   ├── api/
-│   │   ├── board.get.ts               # Obtiene etapas y deals ordenados
-│   │   └── deals/
-│   │       ├── index.post.ts          # Crea un deal (con contacto/empresa opcional)
-│   │       └── move.patch.ts          # Actualiza etapa y posición fraccionaria
+│   │   ├── users.ts                   # getCurrentUser() / getMcpAgentUser()
+│   │   ├── validation.ts              # Esquemas Zod compartidos (REST + MCP) y readBodyAs/routeParamsAs/queryAs
+│   │   └── crm.service.ts             # Lógica de negocio (REST + MCP)
+│   ├── api/                           # board, stages, users, pipelines, deals, contacts, companies
 │   └── mcp/
 │       ├── index.ts                   # Handler por defecto con middleware Bearer Token
-│       ├── resources/
-│       │   └── pipeline.ts            # Recurso con etapas activas e IDs
-│       └── tools/
-│           ├── create-lead.ts         # Tool para crear deal + contacto
-│           └── companies-search.ts    # Tool para buscar empresas y sus contactos
+│       ├── resources/pipeline.ts      # Pipelines con sus etapas e IDs
+│       └── tools/                     # create-lead, companies-search, add-note, get-notes
 ├── docker-compose.yml                 # PostgreSQL local para desarrollo
 ├── drizzle.config.ts                  # Configuración de Drizzle Kit
-├── nuxt.config.ts                     # Configuración de módulos y runtimeConfig
+├── nuxt.config.ts                     # Módulos y runtimeConfig
 ├── .env.example                       # Plantilla de variables de entorno (versionada)
 └── .env                               # Variables de entorno locales (NO versionar)
 ```
@@ -111,17 +113,18 @@ mini-crm/
 
 ## 5. Implementación por Fases
 
-Cada fase deja algo funcionando y verificable antes de pasar a la siguiente. Estado al 2026-12-07:
+Cada fase deja algo funcionando y verificable antes de pasar a la siguiente. Estado al 2026-12-08:
 
 | Fase | Objetivo | Entregable verificable | Estado |
 |------|----------|------------------------|--------|
-| 0 | Entorno local | `pnpm db:up` deja PostgreSQL sano | ✅ PostgreSQL arriba (puerto 5433) |
-| 1 | Base de datos | Tablas creadas + etapas sembradas | ✅ Esquema corregido, migración `0000` aplicada y 5 etapas sembradas |
-| 2 | Lógica de negocio + API REST | `curl /api/board` devuelve etapas con deals | 🟡 Implementada y validada · falta probar con base de datos |
-| 3 | Interfaz (Kanban + Lista) | Arrastrar una tarjeta persiste tras recargar | 🟡 Implementada · falta probar con datos |
-| 4 | Capa MCP | Un cliente MCP crea un lead y busca empresas con token | 🟡 Auth y descubrimiento verificados · falta probar con datos |
-| 5 | Endurecimiento | Validación, auth REST, tests, Dockerfile | ⬜ |
-| 6 | Iteraciones de producto | Ver Roadmap (sección 6) | ⬜ |
+| 0 | Entorno local | `pnpm db:up` deja PostgreSQL sano | ✅ |
+| 1 | Base de datos | Tablas creadas + etapas sembradas | ✅ Migraciones `0000`–`0011` aplicadas |
+| 2 | Lógica de negocio + API REST | `curl /api/board` devuelve etapas con deals | ✅ Probada con datos reales |
+| 3 | Interfaz (Kanban + Lista) | Arrastrar una tarjeta persiste tras recargar | ✅ Mover deals persiste (falta una prueba formal del arrastre en navegador) |
+| 4 | Capa MCP | Un cliente MCP crea un lead y busca empresas con token | ✅ `create-lead` probado: el deal aparece en el tablero |
+| — | Iteraciones: Notas, Vistas y CRUD, Contactos y empresas, Deal y varios contactos, Componentes, Pipelines | Ver abajo | ✅ |
+| 5 | Endurecimiento | Auth REST, tests, CI, Dockerfile | ⬜ **Siguiente** |
+| 6 | Iteraciones de producto | Ver Roadmap (sección 6) | 🟡 Parcial: drawer de detalle y recurso `pipeline-stages` hechos |
 
 ---
 
@@ -140,7 +143,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-mini_crm}
+      POSTGRES_DB: ${POSTGRES_DB:-nuxtcrm}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -164,11 +167,11 @@ Plantilla versionada en git; cada desarrollador la copia a `.env` (que debe esta
 # PostgreSQL (usado por docker-compose.yml)
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=postgres
-POSTGRES_DB=mini_crm
+POSTGRES_DB=nuxtcrm
 POSTGRES_PORT=5432
 
 # Conexión de la app y de drizzle-kit (debe coincidir con los valores de arriba)
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/mini_crm
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/nuxtcrm
 
 # Token Bearer para clientes MCP (cámbialo fuera de desarrollo)
 MCP_API_KEY=dev-secret-key
@@ -190,7 +193,7 @@ MCP_API_KEY=dev-secret-key
 
 ```bash
 pnpm add drizzle-orm postgres          # ✅ instalado
-pnpm add -D drizzle-kit dotenv tsx     # ✅ drizzle-kit, dotenv · ⬜ tsx
+pnpm add -D drizzle-kit dotenv tsx     # ✅ instalado
 ```
 
 #### Esquema (`server/database/schema.ts`) ✅ (versión original; ver correcciones en *Pendientes de la fase*)
@@ -226,10 +229,17 @@ export const deals = pgTable('deals', {
   title: text('title').notNull(),
   value: integer('value').default(0).notNull(),
   stageId: uuid('stage_id').references(() => stages.id, { onDelete: 'cascade' }).notNull(),
-  contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
   position: doublePrecision('position').notNull().default(1000),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
+})
+
+// Contactos de un deal (PK deal_id + contact_id); índice único parcial: un principal por deal
+export const dealContacts = pgTable('deal_contacts', {
+  dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'cascade' }).notNull(),
+  contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }).notNull(),
+  isPrimary: boolean('is_primary').default(false).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
 })
 
 export const activities = pgTable('activities', {
@@ -280,42 +290,17 @@ Se usa el flujo `generate` + `migrate` (deja historial versionado); `db:push` so
 "db:seed": "tsx --env-file=.env server/database/seed.ts"
 ```
 
-#### Seed de etapas (`server/database/seed.ts`) ⬜
-Script independiente de Nuxt (crea y cierra su propia conexión). Es idempotente: solo inserta las etapas si la tabla está vacía. Sin estas etapas el tablero aparece vacío y `create-lead` no tiene `stageId` válidos.
+#### Seed (`server/database/seed.ts`) ✅
+Script independiente de Nuxt (crea y cierra su propia conexión) e idempotente:
+- Si no hay pipelines, crea **Pipeline principal** con las etapas de `server/database/default-stages.ts` (Nuevo Lead, Contactado, Propuesta Enviada, Ganado, Perdido). Las mismas etapas usa "Nuevo pipeline".
+- Crea el usuario por defecto (`DEFAULT_USER_EMAIL`) y el usuario de sistema **Agente MCP**.
 
-```ts
-import { drizzle } from 'drizzle-orm/postgres-js'
-import postgres from 'postgres'
-import { stages } from './schema'
-
-const DEFAULT_STAGES = [
-  { name: 'Nuevo Lead', color: 'badge-info', order: 1 },
-  { name: 'Contactado', color: 'badge-primary', order: 2 },
-  { name: 'Propuesta Enviada', color: 'badge-warning', order: 3 },
-  { name: 'Ganado', color: 'badge-success', order: 4 },
-  { name: 'Perdido', color: 'badge-error', order: 5 },
-]
-
-const client = postgres(process.env.DATABASE_URL!, { max: 1 })
-const db = drizzle(client)
-
-try {
-  const existing = await db.select({ id: stages.id }).from(stages).limit(1)
-  if (existing.length > 0) {
-    console.log('Las etapas ya existen; seed omitido.')
-  } else {
-    await db.insert(stages).values(DEFAULT_STAGES)
-    console.log(`Insertadas ${DEFAULT_STAGES.length} etapas.`)
-  }
-} finally {
-  await client.end()
-}
-```
+Sin pipeline el tablero aparece vacío y `create-lead` no tiene `stageId` válidos.
 
 #### Pendientes de la fase
 - [x] Correcciones al esquema, con la migración `0000` regenerada (una sola migración inicial). `server/database/schema.ts` es la referencia; el bloque de arriba muestra la versión original:
   - `deals.stageId` con `onDelete: 'restrict'` (borrar una etapa con deals falla en vez de borrarlos).
-  - Índices `deals(stage_id, position)`, `deals(contact_id)`, `contacts(company_id)`, `activities(deal_id)`.
+  - Índices `deals(stage_id, position)`, `deal_contacts(contact_id)`, `deal_contacts(deal_id) WHERE is_primary` (único), `contacts(company_id)`, `activities(deal_id)`.
   - `updatedAt` con `$onUpdate(() => new Date())`.
   - Índice único sobre `lower(name)` en `companies`. `createDeal` usa `findOrCreateCompany`, que busca sin distinguir mayúsculas.
 - [x] `pnpm db:migrate` y `pnpm db:seed`.
@@ -324,7 +309,7 @@ try {
 
 ---
 
-### Fase 2: Lógica de Negocio y API REST 🟡
+### Fase 2: Lógica de Negocio y API REST ✅
 
 **Objetivo:** capa de servicios compartida y endpoints que usará la UI. El código es la referencia; aquí solo se resume.
 
@@ -342,18 +327,18 @@ pnpm add zod
 | `server/api/deals/move.patch.ts` | `PATCH /api/deals/move` |
 
 Decisiones aplicadas:
-- [x] Bodies validados con `readValidatedBody` + Zod (400 si son inválidos).
+- [x] Bodies validados con Zod (400 si son inválidos). Hoy con `readBodyAs` / `routeParamsAs` / `queryAs` (ver *Vistas y CRUD*).
 - [x] `createDeal` y `moveDeal` en `db.transaction`; 404 si la etapa, el deal o el contacto no existen.
 - [x] Posición al crear (o al mover sin `position`): `max(position) + 1000` de la etapa.
 - [x] `moveDeal` solo registra actividad si cambia la etapa (`Etapa: A → B`) o hay nota; reordenar no ensucia el historial.
 - [x] `searchCompanies` trae los contactos en una sola consulta (`inArray`).
 - [x] Actividades marcadas como `mcp_action` cuando el origen es MCP.
 
-**Hecho cuando:** `curl localhost:3000/api/board` devuelve las etapas con sus deals. ⏳ Requiere la Fase 1 aplicada.
+**Hecho cuando:** `curl localhost:3000/api/board` devuelve las etapas con sus deals. ✅ Verificado (hoy acepta `?pipelineId=`).
 
 ---
 
-### Fase 3: Interfaz Kanban + Lista 🟡
+### Fase 3: Interfaz Kanban + Lista ✅
 
 **Objetivo:** tablero con drag & drop persistente y vista de tabla.
 
@@ -366,13 +351,15 @@ Componentes con la convención de `AGENTS.md` (`<script setup lang="ts">`, orden
 
 | Archivo | Contenido |
 |---------|-----------|
-| `app/app.vue` | Carga `/api/board`, alterna Kanban/Lista, persiste movimientos y muestra avisos (sin base de datos, sin etapas). |
-| `app/components/KanbanBoard.vue` | Columnas con `<VueDraggable>`; calcula la posición fraccionaria en `@add` / `@update` y emite `move`. |
-| `app/components/DealCard.vue` | Tarjeta: título, contacto · empresa, monto. |
-| `app/components/DealsTable.vue` | Tabla con todos los deals y su etapa. |
-| `app/components/NewDealModal.vue` | Modal daisyUI que hace `POST /api/deals`. |
-| `app/utils/format.ts` | `formatMoney` (CLP por defecto; ajustar moneda/locale). |
-| `shared/types/crm.ts` | `BoardStage`, `BoardDeal`, `Contact`, `Company` (fechas como `string`, tal como llegan en JSON). |
+| `app/pages/deals/index.vue` | Tablero de un pipeline (`?pipeline=<id>`): alterna Kanban/Lista, persiste movimientos y abre el panel del deal (`?deal=<id>`). |
+| `app/components/deal/DealKanban.vue` | Columnas con `<VueDraggable>`; calcula la posición fraccionaria en `@add` / `@update` y emite `move`. Espacio + arrastrar desplaza el tablero. |
+| `app/components/deal/DealCard.vue` | Tarjeta: título, contacto principal · empresa, monto. |
+| `app/components/deal/DealTable.vue` | Tabla con todos los deals y su etapa. |
+| `app/pages/deals/new.vue` + `DealForm` | Alta de deal (reemplazó a `NewDealModal`). |
+| `app/utils/format.ts` | `formatMoney`, `formatCompactMoney`, fechas relativas, `describeClose`, `initials`. |
+| `shared/types/crm.ts` | Tipos compartidos (fechas como `string`, tal como llegan en JSON). |
+
+> Nombres originales: `KanbanBoard.vue`, `DealsTable.vue`, `NewDealModal.vue` y la página en `app/app.vue`; se renombraron en la iteración *Componentes*.
 
 Notas de `vue-draggable-plus`:
 - Ejecuta su handler interno (que actualiza el `v-model`) **antes** del `@add` / `@update` del usuario, así que en ese momento `stage.deals` ya tiene el orden nuevo y se leen las posiciones vecinas directamente.
@@ -384,11 +371,11 @@ Decisiones aplicadas:
 - [x] Separado en componentes.
 - [x] Montos con `Intl.NumberFormat`.
 
-**Hecho cuando:** mover una tarjeta y recargar la página la mantiene en su nueva posición. ⏳ Requiere la Fase 1 aplicada.
+**Hecho cuando:** mover una tarjeta y recargar la página la mantiene en su nueva posición. ✅ Los movimientos persisten (falta una prueba formal del arrastre en navegador).
 
 ---
 
-### Fase 4: Capa MCP 🟡
+### Fase 4: Capa MCP ✅
 
 **Objetivo:** agentes IA operan el CRM con las mismas funciones de servicio, protegidos por Bearer Token.
 
@@ -402,15 +389,15 @@ pnpm add -D @nuxtjs/mcp-toolkit
 |---------|-----------|
 | `nuxt.config.ts` | Módulo `@nuxtjs/mcp-toolkit`; `mcp.name`, `version`, `description` e `instructions` para el agente. |
 | `server/mcp/index.ts` | Middleware: `Authorization: Bearer <MCP_API_KEY>` comparado con `timingSafeEqual`; en producción falla si sigue `dev-secret-key`. |
-| `server/mcp/resources/pipeline.ts` | Recurso `crm://pipeline/stages`: etapas con `id`, `name`, `order`. |
-| `server/mcp/tools/create-lead.ts` | Crea deal (+ contacto/empresa). Reutiliza `createDealShape`. |
+| `server/mcp/resources/pipeline.ts` | Recurso `crm://pipeline/stages`: cada pipeline con sus etapas (`id`, `name`, `order`, `outcome`). |
+| `server/mcp/tools/create-lead.ts` | Crea deal (+ contacto/empresa), con probabilidad, cierre, origen y etiquetas. Reutiliza `createDealShape`. El contacto queda como principal; el deal, sin responsable. |
 | `server/mcp/tools/companies-search.ts` | Busca empresas por nombre o industria, con sus contactos. |
 
 Verificado en un build de producción: sin token o con token incorrecto → 401; con token → lista `create-lead`, `companies-search` y el recurso; argumentos inválidos se rechazan antes de llegar a la base.
 
 > En `nuxt dev`, los archivos nuevos dentro de `server/mcp/` se descubren al arrancar: tras crearlos, reinicia el servidor.
 
-**Hecho cuando:** un cliente MCP (p. ej. Claude) con el token lee las etapas, busca una empresa y crea un lead que aparece en el tablero. ⏳ Requiere la Fase 1 aplicada.
+**Hecho cuando:** un cliente MCP (p. ej. Claude) con el token lee las etapas, busca una empresa y crea un lead que aparece en el tablero. ✅ Verificado con `create-lead`; las tools `add-note` y `get-notes` se agregaron en la iteración *Notas*.
 
 ---
 
@@ -450,17 +437,18 @@ Verificado en un build de producción: sin token o con token incorrecto → 401;
 | Ruta | Vista |
 |---|---|
 | `/deals` | Tablero Kanban / lista; clic en un deal abre el panel lateral (`?deal=<id>`) |
-| `/deals/new` | Alta (`?contactId=` y `?stageId=` precargan el formulario) |
-| `/deals/:id` | Detalle: datos, contacto, empresa, **historial de actividades** y notas |
-| `/deals/:id/edit` | Edición (cambiar de etapa la registra en el historial) |
-| `/contacts`, `/contacts/new`, `/contacts/:id`, `/contacts/:id/edit` | Listado, alta (`?companyId=`), detalle y edición |
-| `/companies`, `/companies/new`, `/companies/:id`, `/companies/:id/edit` | Listado, alta, detalle y edición |
+| `/deals/new` | Alta (`?contactId=` precarga el contacto principal; `?pipeline=` o `?stageId=` la etapa) |
+| `/deals/:id` | Detalle: datos, contactos (uno principal), empresa, **historial de actividades** y notas |
+| `/contacts`, `/contacts/new`, `/contacts/:id` | Listado, alta (`?companyId=`) y detalle |
+| `/companies`, `/companies/new`, `/companies/:id` | Listado, alta y detalle |
 
-**API REST:** `POST /api/contacts`, `POST /api/companies`, `PATCH` y `DELETE` en `/api/{deals,contacts,companies}/:id`, `GET /api/deals/:id/activities` y `GET /api/stages`.
+Las fichas de deal, contacto y empresa se editan en línea (no hay páginas `/edit`).
+
+**API REST:** `POST /api/contacts`, `POST /api/companies`, `PATCH` y `DELETE` en `/api/{deals,contacts,companies}/:id`, `GET /api/deals/:id/activities`, `GET /api/stages`, y los contactos de un deal: `POST /api/deals/:id/contacts`, `PATCH` (marcar principal) y `DELETE` en `/api/deals/:id/contacts/:contactId`.
 
 **Eliminar:**
 - Empresa → sus contactos quedan sin empresa.
-- Contacto → sus deals quedan sin contacto.
+- Contacto → deja de participar en sus deals (si era el principal, asciende el siguiente).
 - Deal → se borran su historial y sus notas.
 - Siempre con confirmación, que avisa qué se verá afectado.
 
@@ -472,9 +460,9 @@ Verificado en un build de producción: sin token o con token incorrecto → 401;
 
 **Componentes:**
 - `DealForm`, `ContactForm` y `CompanyForm` sirven para alta y edición.
-- `ActivityTimeline` muestra el historial del deal.
+- `DealActivity` (antes `ActivityTimeline`) muestra el historial del deal.
 - `AppToaster` y `useToast` dan avisos globales.
-- `ConfirmDialog` y `useConfirm` dan confirmaciones globales.
+- `AppConfirmDialog` (antes `ConfirmDialog`) y `useConfirm` dan confirmaciones globales.
 - `NewDealModal` se reemplazó por la página `/deals/new`.
 
 **Validación:**
@@ -482,6 +470,70 @@ Verificado en un build de producción: sin token o con token incorrecto → 401;
 - Los mensajes de Zod salen en español.
 - Una empresa con nombre duplicado responde 409.
 - El sitio web se normaliza (`acme.com` → `https://acme.com`).
+
+---
+
+### Iteración: Contactos y empresas ✅
+
+**Objetivo:** datos de contacto más completos y edición más cómoda.
+
+- **Nombre y apellidos** separados (migración `0004`); `contacts.name` es una columna generada. Se crea, edita y busca con el nombre completo:
+  - al crear, la primera palabra es el nombre;
+  - al editar en el encabezado, el reparto sigue a dónde cambió el texto (`resplitFullName` en `shared/utils/names.ts`);
+  - la búsqueda es por palabras, sin importar mayúsculas ni tildes;
+  - se capitaliza automáticamente.
+- **Varios correos y teléfonos:**
+  - Contactos (`0005`): `jsonb` con tipo (trabajo, personal…), mostrados como "valor (Tipo)".
+  - Empresas (`0006`): `text[]` sin tipo.
+  - `email` / `phone` son columnas generadas con el principal (el primero).
+- **Empresa:** campo `size` (Personas), etiquetas arriba de los valores (`.fact-list`), "+" junto a la etiqueta y estrella para el principal. El basurero y la estrella aparecen solo al editar.
+
+### Iteración: Deal y varios contactos ✅
+
+**Objetivo:** ficha de deal completa, con datos reales y más de un contacto.
+
+- **Campos nuevos** (`0007`): probabilidad, fecha estimada de cierre, responsable (`ownerId`), origen y etiquetas.
+- **Varios contactos por deal** (`0008`): tabla `deal_contacts` con un principal (índice único parcial). La empresa del deal es la de su contacto principal. Al quitar o borrar el principal, asciende el siguiente.
+- **Etapas de cierre** (`0009`): `stages.outcome` (`won` / `lost`), con botones Ganado/Perdido y barra de etapas en verde y rojo.
+- **Ficha:** encabezado con cifras editables y cards separadas de Detalles, Contactos y Empresa. Se eliminó `/deals/:id/edit`.
+- **Panel del tablero:** `DealDrawer`, versión compacta de la ficha que permite mover de etapa. "Abrir deal" cierra el panel antes de navegar.
+
+### Iteración: Componentes y convenciones ✅
+
+**Objetivo:** reducir duplicación y alinear el código con `AGENTS.md`.
+
+- **Componentes** agrupados por prefijo en carpetas (ver sección 4). Componentes nuevos extraídos de código repetido: `AppDrawer`, `AppAvatar`, `DetailHeader`, `DetailFigures`, `DealContactItem`, `DealStageBar`, `IconStar` e `IconTrash`.
+- **Composables de datos:** las páginas y componentes no llaman a `/api/...` directamente. Cada recurso tiene uno de carga (`useDeal`, `useBoard`, `usePipelineList`…) y otro de acciones (`useDeals()`, `usePipelines()`…).
+- **`<script setup>`:** secciones con títulos, en el orden de `AGENTS.md`, y arrow functions.
+- **Inputs:** sin el anillo de foco de daisyUI; el borde y un halo suave marcan el foco.
+- **Nombre del proyecto:** nuxtcrm. En pantalla se muestra "Nuxt CRM"; la base de datos se llama `nuxtcrm`.
+
+### Iteración: Pipelines ✅
+
+**Objetivo:** varios embudos de venta, cada uno con sus etapas.
+
+- **Modelo:**
+  - Tabla `pipelines` y `stages.pipeline_id` (`0010`). Las etapas existentes pasaron al **Pipeline principal**.
+  - Como máximo una etapa Ganado y una Perdido **por pipeline**.
+  - Las etapas ya no guardan color (`0011`): Ganado es verde, Perdido rojo y las abiertas no tienen color propio (`stageBadgeClass` en `shared/utils/deal-options.ts`).
+- **Reglas** (en `crm.service.ts`):
+  - Las etapas de cierre van siempre al final y no se eliminan.
+  - No se puede eliminar una etapa con deals ni la última etapa abierta.
+  - No se puede eliminar un pipeline con deals ni el último que queda.
+- **API REST:**
+  - `GET/POST /api/pipelines`
+  - `GET/PATCH/DELETE /api/pipelines/:id`
+  - `POST /api/pipelines/:id/stages`
+  - `PUT /api/pipelines/:id/stages/order`
+  - `PATCH/DELETE /api/stages/:id`
+  - `/api/board` y `/api/stages` aceptan `?pipelineId=`.
+- **Interfaz:**
+  - El submenú Deals del sidebar lista los pipelines, más "+ Nuevo pipeline", que lo crea con las etapas por defecto y abre su configuración.
+  - El tablero muestra el nombre del pipeline y un ⚙ que abre `/pipelines/:id`.
+  - En esa vista se renombra el pipeline y se agregan, renombran, eliminan y reordenan etapas arrastrándolas (`vue-draggable-plus`).
+  - La ficha y el panel del deal usan las etapas de su pipeline.
+- **MCP:** el recurso `pipeline-stages` lista cada pipeline con sus etapas.
+- **Pendiente:** no hay interfaz para mover un deal a otro pipeline. La API lo permite moviéndolo a una etapa de ese pipeline.
 
 ---
 
@@ -498,10 +550,12 @@ Verificado en un build de producción: sin token o con token incorrecto → 401;
 
 ## 6. Roadmap de Próximas Iteraciones (Fase 6)
 
-- [ ] **Drawer de Detalle y Creación:** Panel lateral con daisyUI para crear tarjetas manualmente, editar montos y ver la línea de tiempo (`timeline`) de actividades.
+- [x] **Drawer de Detalle:** panel lateral (`DealDrawer`) con datos, etapas, contactos, actividad y notas. La creación se hace en `/deals/new` y la edición en la ficha del deal.
 - [ ] **Ampliación de Tools MCP:**
   - `deals-search`: Filtrar oportunidades por palabra clave, monto o etapa.
   - `contacts-search`: Buscar contactos por nombre, email o empresa y devolver sus UUIDs (y su empresa) para que el agente pueda reutilizar un contacto existente vía `contactId` al crear deals.
   - `deals-move-stage`: Permitir al agente IA mover tarjetas y dejar notas de seguimiento.
-  - `pipeline-stages` (Resource): Exponer los UUIDs de etapas para evitar consultas innecesarias del LLM.
+  - [x] `pipeline-stages` (Resource): expone los pipelines con los UUIDs de sus etapas.
+- [ ] **Mover un deal a otro pipeline** desde la ficha.
+- [ ] **Historial de cambios** de campos (tabla `activities`), pospuesto.
 - [ ] **Filtros y Búsqueda Global:** Barra superior reactiva compartida entre el tablero Kanban y la vista de lista.

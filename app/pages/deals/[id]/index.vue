@@ -1,37 +1,130 @@
 <script setup lang="ts">
+// #############
+// Composables
+// #############
 const route = useRoute()
-const id = computed(() => String(route.params.id))
 const toast = useToast()
 const { confirm } = useConfirm()
+const deals = useDeals()
 
-const { data: deal, error, refresh } = await useFetch<DealDetail>(() => `/api/deals/${id.value}`)
-const { data: stages } = await useFetch<StageRef[]>('/api/stages', { default: () => [] })
+// #############
+// Constantes
+// #############
+const SOURCE_OPTIONS = toOptions(DEAL_SOURCES)
 
-useHead({ title: () => deal.value?.title ?? 'Deal' })
+type DealField = 'title' | 'ownerId' | 'source' | 'expectedCloseDate'
+type DealPatch = Partial<Record<DealField, string | null>> | { value: number } | { probability: number | null } | { tags: string[] }
 
-// Campos que aún no existen en el esquema: se muestran con datos estáticos
-const placeholder = {
-  probability: 70,
-  closeDate: '20 ene 2027',
-  daysLeft: 44,
-  owner: 'Sofía Herrera',
-  source: 'Evento',
-  tags: ['Infraestructura', 'Q1'],
-  companySize: '500–1000',
-}
-
-const currentStage = computed(() => stages.value.findIndex((s) => s.id === deal.value?.stageId))
-const compactMoney = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', notation: 'compact', maximumFractionDigits: 1 })
-const initials = (name: string) => name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
-
+// #############
+// Estado reactivo
+// #############
+const tagsField = ref<{ add: () => void }>()
+const contactsOpen = ref(false)
+const contactBusy = ref(false)
 const tab = ref<'activity' | 'notes'>('activity')
 const moving = ref(false)
 
-async function moveTo(stage: StageRef) {
+// #############
+// Carga de datos
+// #############
+const { data: deal, error, refresh } = await useDeal(() => String(route.params.id))
+// Solo las etapas del pipeline del deal (barra de etapas y botones Ganado/Perdido)
+const { data: stages } = await useStages(() => deal.value?.pipeline.id)
+const { data: users } = await useUsers()
+
+useHead({ title: () => deal.value?.title ?? 'Deal' })
+
+// #############
+// Computed
+// #############
+const boardLink = computed(() => (deal.value ? `/deals?pipeline=${deal.value.pipeline.id}` : '/deals'))
+const crumbs = computed(() => [{ label: deal.value?.pipeline.name ?? 'Deals', to: boardLink.value }, { label: deal.value?.title ?? '…' }])
+const ownerOptions = computed(() => users.value.map((u) => ({ value: u.id, label: u.name })))
+
+/** Para el drawer: un contacto nuevo toma la empresa del principal. */
+const contactTarget = computed(() => deal.value && {
+  type: 'deal' as const,
+  id: deal.value.id,
+  name: deal.value.title,
+  companyId: deal.value.company?.id ?? null,
+  linkedContactIds: deal.value.contacts.map((c) => c.id),
+})
+
+const companySize = computed(() => {
+  const size = deal.value?.company?.size
+  return size ? (COMPANY_SIZES as Record<string, string>)[size] ?? size : null
+})
+
+// Cierre estimado: días restantes + fecha corta
+const close = computed(() => describeClose(deal.value?.expectedCloseDate ?? null))
+
+// Botones Ganado/Perdido: mueven el deal a la etapa de cierre correspondiente
+const wonStage = computed(() => stages.value.find((s) => s.outcome === 'won'))
+const lostStage = computed(() => stages.value.find((s) => s.outcome === 'lost'))
+
+// #############
+// Funciones
+// #############
+// Guarda campos desde la edición en línea; relanza el error para que el campo siga abierto
+const saveFields = async (body: DealPatch) => {
+  if (!deal.value) return
+  try {
+    await deals.update(deal.value.id, body)
+    await refresh()
+    toast.success('Deal actualizado')
+  } catch (e) {
+    toast.error(getErrorMessage(e, 'No se pudo guardar'))
+    throw e
+  }
+}
+
+const saveField = (field: DealField, value: string | null) => saveFields({ [field]: value })
+// Los campos numéricos llegan como texto desde InlineField
+const saveValue = (v: string | null) => saveFields({ value: v ? Number(v) : 0 })
+const saveProbability = (v: string | null) => saveFields({ probability: v ? Number(v) : null })
+
+const contactAction = async (run: () => Promise<unknown>, ok: string, fail: string) => {
+  if (contactBusy.value) return
+  contactBusy.value = true
+  try {
+    await run()
+    await refresh()
+    toast.success(ok)
+  } catch (e) {
+    toast.error(getErrorMessage(e, fail))
+  } finally {
+    contactBusy.value = false
+  }
+}
+
+// #############
+// Event handlers
+// #############
+const makePrimary = (c: DealContact) => {
+  if (!deal.value) return
+  const dealId = deal.value.id
+  contactAction(() => deals.setPrimaryContact(dealId, c.id), `${c.name} es ahora el contacto principal`, 'No se pudo cambiar el principal')
+}
+
+const removeContact = async (c: DealContact) => {
+  if (!deal.value) return
+  const ok = await confirm({
+    title: `¿Quitar a ${c.name} del deal?`,
+    message: c.isPrimary && deal.value.contacts.length > 1
+      ? 'Es el contacto principal: el siguiente pasará a serlo. El contacto no se borra.'
+      : 'El contacto no se borra; solo deja de participar en este deal.',
+    confirmLabel: 'Quitar',
+  })
+  if (!ok) return
+  const dealId = deal.value.id
+  contactAction(() => deals.removeContact(dealId, c.id), `${c.name} quitado del deal`, 'No se pudo quitar el contacto')
+}
+
+const moveTo = async (stage: Stage) => {
   if (!deal.value || moving.value || stage.id === deal.value.stageId) return
   moving.value = true
   try {
-    await $fetch('/api/deals/move', { method: 'PATCH', body: { dealId: deal.value.id, stageId: stage.id } })
+    await deals.move(deal.value.id, stage.id)
     await refresh()
     toast.success(`Movido a ${stage.name}`)
   } catch (e) {
@@ -41,11 +134,7 @@ async function moveTo(stage: StageRef) {
   }
 }
 
-function notYet() {
-  toast.info('Disponible pronto')
-}
-
-async function remove() {
+const remove = async () => {
   if (!deal.value) return
   const ok = await confirm({
     title: `¿Eliminar "${deal.value.title}"?`,
@@ -55,10 +144,9 @@ async function remove() {
   })
   if (!ok) return
   try {
-    // 'as string': Nitro confunde /api/deals/${id} con /api/deals/move (solo PATCH)
-    await $fetch(`/api/deals/${id.value}` as string, { method: 'DELETE' })
+    await deals.remove(deal.value.id)
     toast.success(`Deal "${deal.value.title}" eliminado`)
-    await navigateTo('/deals')
+    await navigateTo(boardLink.value)
   } catch (e) {
     toast.error(getErrorMessage(e, 'No se pudo eliminar el deal'))
   }
@@ -67,7 +155,7 @@ async function remove() {
 
 <template>
   <div>
-    <AppBreadcrumbs v-if="error" :items="[{ label: 'Pipeline principal', to: '/deals' }, { label: deal?.title ?? '…' }]" />
+    <AppBreadcrumbs v-if="error" :items="crumbs" />
 
     <div v-if="error" class="alert alert-error">
       {{ error.statusCode === 404 ? 'El deal no existe.' : 'No se pudo cargar el deal.' }}
@@ -75,113 +163,179 @@ async function remove() {
 
     <div v-else-if="deal" class="shell">
       <!-- Encabezado: nombre + cifras, empresa + acciones, barra de etapas -->
-      <header class="card bg-base-100">
-        <div class="card-body head">
-          <AppBreadcrumbs class="crumbs-in" :items="[{ label: 'Pipeline principal', to: '/deals' }, { label: deal?.title ?? '…' }]" />
-          <div class="row">
-            <h1>{{ deal.title }}</h1>
-            <dl class="figures">
-              <div>
-                <dt>Probabilidad</dt>
-                <dd>{{ placeholder.probability }}%</dd>
-              </div>
-              <div>
-                <dt>Cierre</dt>
-                <dd>{{ placeholder.daysLeft }} días</dd>
-                <dd class="sub">{{ placeholder.closeDate }}</dd>
-              </div>
-              <div>
-                <dt>Valor</dt>
-                <dd class="value" :title="formatMoney(deal.value)">{{ compactMoney.format(deal.value) }}</dd>
-              </div>
-            </dl>
-          </div>
-
-          <div class="row row-2">
-            <p class="company">
-              <template v-if="deal.company">
-                <span class="logo">{{ initials(deal.company.name) }}</span>
-                <NuxtLink :to="`/companies/${deal.company.id}`" class="link link-hover">{{ deal.company.name }}</NuxtLink>
-                <span class="opacity-50">·</span>
-              </template>
-              <span class="badge badge-soft badge-primary badge-sm font-semibold">{{ deal.stage.name }}</span>
-            </p>
-            <div class="flex flex-wrap gap-2">
-              <NuxtLink :to="{ path: '/deals', query: { deal: deal.id } }" class="btn btn-sm btn-ghost">Ver en el tablero</NuxtLink>
-              <NuxtLink :to="`/deals/${deal.id}/edit`" class="btn btn-sm">Editar</NuxtLink>
-              <button class="btn btn-sm btn-ghost text-error" @click="remove">Eliminar</button>
-              <button class="btn btn-sm btn-outline btn-error" @click="notYet">Perdido</button>
-              <button class="btn btn-sm btn-success" @click="notYet">Ganado</button>
+      <DetailHeader :crumbs="crumbs">
+        <template #title>
+          <InlineField :value="deal.title" required input-class="input-lg text-2xl font-bold" :save="(v) => saveField('title', v)" />
+        </template>
+        <template #figures>
+          <DetailFigures>
+            <div>
+              <dt>Probabilidad</dt>
+              <dd>
+                <InlineField :value="deal.probability?.toString() ?? null" type="number" :min="0" :max="100" input-class="w-24" :save="saveProbability">
+                  <span v-if="deal.probability !== null">{{ deal.probability }}%</span>
+                  <span v-else class="opacity-40">—</span>
+                </InlineField>
+              </dd>
             </div>
-          </div>
+            <div>
+              <dt>Cierre</dt>
+              <dd>
+                <InlineField :value="deal.expectedCloseDate" type="date" input-class="w-40" :save="(v) => saveField('expectedCloseDate', v)">
+                  <template v-if="close">
+                    <span class="block" :class="{ 'text-error': close.overdue }">{{ close.label }}</span>
+                    <span class="sub">{{ close.date }}</span>
+                  </template>
+                  <span v-else class="opacity-40">—</span>
+                </InlineField>
+              </dd>
+            </div>
+            <div>
+              <dt>Valor</dt>
+              <dd :title="formatMoney(deal.value)">
+                <InlineField :value="String(deal.value)" type="number" :min="0" required input-class="w-36" :save="saveValue">
+                  {{ formatCompactMoney(deal.value) }}
+                </InlineField>
+              </dd>
+            </div>
+          </DetailFigures>
+        </template>
+        <template #meta>
+          <template v-if="deal.company">
+            <AppAvatar :name="deal.company.name" shape="square" size="xs" tone="neutral" />
+            <NuxtLink :to="`/companies/${deal.company.id}`" class="link link-hover">{{ deal.company.name }}</NuxtLink>
+            <span class="opacity-50">·</span>
+          </template>
+          <span class="badge badge-soft badge-sm font-semibold" :class="stageBadgeClass(deal.stage.outcome) || 'badge-primary'">{{ deal.stage.name }}</span>
+        </template>
+        <template #actions>
+          <NuxtLink :to="boardLink" class="btn btn-sm btn-ghost">Ver el tablero</NuxtLink>
+          <button class="btn btn-sm btn-ghost text-error" @click="remove">Eliminar</button>
+          <template v-if="lostStage">
+            <span v-if="deal.stageId === lostStage.id" class="btn btn-sm btn-error btn-disabled no-animation" aria-disabled="true">✕ Perdido</span>
+            <button v-else class="btn btn-sm btn-outline btn-error" :disabled="moving" @click="moveTo(lostStage)">Perdido</button>
+          </template>
+          <template v-if="wonStage">
+            <span v-if="deal.stageId === wonStage.id" class="btn btn-sm btn-success btn-disabled no-animation" aria-disabled="true">✓ Ganado</span>
+            <button v-else class="btn btn-sm btn-success" :disabled="moving" @click="moveTo(wonStage)">Ganado</button>
+          </template>
+        </template>
 
-          <ol class="stepper" aria-label="Etapas del pipeline">
-            <li v-for="(stage, i) in stages" :key="stage.id" :class="{ done: i < currentStage, current: i === currentStage }">
-              <button :disabled="moving" :aria-current="i === currentStage ? 'step' : undefined" @click="moveTo(stage)">
-                <span class="bar" />
-                <span class="label">{{ stage.name }}</span>
-              </button>
-            </li>
-          </ol>
-        </div>
-      </header>
+        <DealStageBar :stages="stages" :current-stage-id="deal.stageId" :disabled="moving" @select="moveTo" />
+      </DetailHeader>
 
       <div class="layout">
-        <!-- Lateral: contacto, empresa y detalles -->
-        <aside class="card bg-base-100 side">
-          <div class="card-body">
-            <section>
-              <h2>Contacto</h2>
-              <template v-if="deal.contact">
+        <!-- Lateral: detalles, contacto y empresa, cada uno en su card -->
+        <div class="column">
+          <section class="card bg-base-100 shadow-sm">
+            <div class="card-body">
+              <h2 class="font-semibold mb-2">Detalles</h2>
+              <dl class="fact-list">
+                <div>
+                  <dt>Responsable</dt>
+                  <dd>
+                    <InlineSelect :value="deal.ownerId" :options="ownerOptions" empty-label="Sin responsable" placeholder="Asignar responsable" :save="(v) => saveField('ownerId', v)" />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Origen</dt>
+                  <dd>
+                    <InlineSelect :value="deal.source" :options="SOURCE_OPTIONS" empty-label="Sin origen" placeholder="Agregar origen" :save="(v) => saveField('source', v)" />
+                  </dd>
+                </div>
+                <div>
+                  <dt class="fact-action">
+                    Etiquetas
+                    <button type="button" class="btn btn-xs btn-ghost btn-square" title="Agregar etiqueta" aria-label="Agregar etiqueta" @click="tagsField?.add()">+</button>
+                  </dt>
+                  <dd><InlineTags ref="tagsField" :values="deal.tags" :save="(tags) => saveFields({ tags })" /></dd>
+                </div>
+                <div>
+                  <dt>Creado</dt>
+                  <dd>{{ formatDateTime(deal.createdAt) }}</dd>
+                </div>
+                <div>
+                  <dt>Actualizado</dt>
+                  <dd>{{ formatDateTime(deal.updatedAt) }}</dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <section class="card bg-base-100 shadow-sm">
+            <div class="card-body">
+              <h2 class="font-semibold mb-2 flex items-center gap-1">
+                Contactos <span class="opacity-50 font-normal">({{ deal.contacts.length }})</span>
+                <button type="button" class="btn btn-xs btn-ghost btn-square ml-auto" title="Agregar contacto" aria-label="Agregar contacto" @click="contactsOpen = true">+</button>
+              </h2>
+              <p v-if="deal.contacts.length === 0" class="muted">
+                Sin contactos.
+                <button class="link" @click="contactsOpen = true">Agregar uno</button>
+              </p>
+              <!-- Una fila por contacto; estrella = principal. Marcar principal y quitar aparecen al pasar el cursor -->
+              <ul v-else class="people">
+                <DealContactItem v-for="c in deal.contacts" :key="c.id" :contact="c" :show-star="deal.contacts.length > 1">
+                  <template #actions>
+                    <button
+                      v-if="!c.isPrimary"
+                      type="button"
+                      class="btn btn-xs btn-ghost btn-square"
+                      title="Marcar como principal"
+                      :aria-label="`Marcar a ${c.name} como principal`"
+                      :disabled="contactBusy"
+                      @click="makePrimary(c)"
+                    >
+                      <IconStar class="icon" />
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-xs btn-ghost btn-square text-error"
+                      title="Quitar del deal"
+                      :aria-label="`Quitar a ${c.name} del deal`"
+                      :disabled="contactBusy"
+                      @click="removeContact(c)"
+                    >
+                      <IconTrash class="icon" />
+                    </button>
+                  </template>
+                </DealContactItem>
+              </ul>
+            </div>
+          </section>
+
+          <section class="card bg-base-100 shadow-sm">
+            <div class="card-body">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <h2 class="font-semibold">Empresa</h2>
+                <NuxtLink v-if="deal.company" :to="`/companies/${deal.company.id}`" class="btn btn-xs btn-ghost">Ver ficha ↗</NuxtLink>
+              </div>
+              <template v-if="deal.company">
                 <div class="flex items-center gap-3">
-                  <div class="avatar avatar-placeholder">
-                    <div class="bg-primary text-primary-content w-11 rounded-full">
-                      <span class="text-sm font-semibold">{{ initials(deal.contact.name) }}</span>
-                    </div>
+                  <AppAvatar :name="deal.company.name" shape="square" tone="neutral" />
+                  <span class="font-semibold min-w-0">{{ deal.company.name }}</span>
+                </div>
+                <dl class="fact-list mt-4">
+                  <div>
+                    <dt>Industria</dt>
+                    <dd>{{ deal.company.industry ?? '—' }}</dd>
                   </div>
                   <div>
-                    <NuxtLink :to="`/contacts/${deal.contact.id}`" class="font-semibold link link-hover">{{ deal.contact.name }}</NuxtLink>
-                    <p v-if="deal.contact.role" class="muted">{{ deal.contact.role }}</p>
+                    <dt>Personas</dt>
+                    <dd>{{ companySize ?? '—' }}</dd>
                   </div>
-                </div>
-                <div class="flex gap-2 mt-4 mb-3">
-                  <a v-if="deal.contact.email" :href="`mailto:${deal.contact.email}`" class="btn btn-xs btn-outline rounded-full">Email</a>
-                  <a v-if="deal.contact.phone" :href="`tel:${deal.contact.phone}`" class="btn btn-xs btn-outline rounded-full">Llamar</a>
-                </div>
-                <p class="muted break-all leading-relaxed">
-                  {{ deal.contact.email }}<br v-if="deal.contact.email && deal.contact.phone">{{ deal.contact.phone }}
-                </p>
-              </template>
-              <p v-else class="muted">Sin contacto</p>
-            </section>
-
-            <section>
-              <h2>Empresa</h2>
-              <template v-if="deal.company">
-                <NuxtLink :to="`/companies/${deal.company.id}`" class="font-semibold link link-hover">{{ deal.company.name }}</NuxtLink>
-                <dl class="pairs">
-                  <dt>Industria</dt><dd>{{ deal.company.industry ?? '—' }}</dd>
-                  <dt>Sitio</dt><dd class="break-all">{{ deal.company.website ?? '—' }}</dd>
-                  <dt>Personas</dt><dd>{{ placeholder.companySize }}</dd>
+                  <div>
+                    <dt>Sitio web</dt>
+                    <dd>
+                      <a v-if="deal.company.website" :href="deal.company.website" target="_blank" rel="noopener" class="link link-hover">{{ deal.company.website }}</a>
+                      <span v-else>—</span>
+                    </dd>
+                  </div>
                 </dl>
               </template>
-              <p v-else class="muted">Sin empresa</p>
-            </section>
-
-            <section>
-              <h2>Detalles</h2>
-              <dl class="pairs">
-                <dt>Responsable</dt><dd>{{ placeholder.owner }}</dd>
-                <dt>Origen</dt><dd>{{ placeholder.source }}</dd>
-                <dt>Creado</dt><dd>{{ formatDateTime(deal.createdAt) }}</dd>
-                <dt>Actualizado</dt><dd>{{ formatDateTime(deal.updatedAt) }}</dd>
-              </dl>
-              <div class="flex flex-wrap gap-1.5 mt-4">
-                <span v-for="tag in placeholder.tags" :key="tag" class="badge badge-sm badge-ghost">{{ tag }}</span>
-              </div>
-            </section>
-          </div>
-        </aside>
+              <p v-else class="muted">{{ deal.contact ? 'El contacto principal no tiene empresa.' : 'Se toma del contacto principal del deal.' }}</p>
+            </div>
+          </section>
+        </div>
 
         <!-- Principal: actividad y notas -->
         <section class="card bg-base-100">
@@ -191,23 +345,25 @@ async function remove() {
               <button role="tab" class="tab" :class="{ 'tab-active': tab === 'notes' }" @click="tab = 'notes'">Notas</button>
             </div>
             <div class="mt-4">
-              <ActivityTimeline v-if="tab === 'activity'" :key="deal.updatedAt" :deal-id="deal.id" />
+              <DealActivity v-if="tab === 'activity'" :key="deal.updatedAt" :deal-id="deal.id" />
               <NotesPanel v-else :url="`/api/deals/${deal.id}/notes`" />
             </div>
           </div>
         </section>
       </div>
+
+      <ContactLinkDrawer
+        v-if="contactTarget"
+        :open="contactsOpen"
+        :target="contactTarget"
+        @close="contactsOpen = false"
+        @linked="refresh()"
+      />
     </div>
   </div>
 </template>
 
 <style scoped>
-/* Migas dentro del encabezado: sin el aire que traen por defecto */
-.head .crumbs-in {
-  margin: -0.5rem 0 0.25rem;
-  padding-block: 0;
-}
-
 .shell {
   display: flex;
   flex-direction: column;
@@ -217,158 +373,6 @@ async function remove() {
 .muted {
   font-size: 0.8125rem;
   opacity: 0.6;
-}
-
-/* Encabezado */
-.head {
-  padding: 1.75rem;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem 2.5rem;
-}
-
-.row h1 {
-  flex: 1 1 22rem;
-  min-width: 0;
-  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
-  font-weight: 650;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-}
-
-.row-2 {
-  align-items: center;
-  margin-top: 0.5rem;
-}
-
-.company {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
-}
-
-.logo {
-  display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 0.4rem;
-  background: var(--color-base-content);
-  color: var(--color-base-100);
-  font-size: 0.625rem;
-  font-weight: 700;
-}
-
-.figures {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-}
-
-.figures > div {
-  padding: 0 clamp(0.875rem, 2vw, 1.5rem);
-  border-left: 1px solid var(--color-base-300);
-}
-
-.figures > div:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.figures > div:last-child {
-  padding-right: 0;
-}
-
-.figures dt {
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.6;
-}
-
-.figures dd {
-  margin-top: 0.25rem;
-  font-size: 1.25rem;
-  font-weight: 600;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.figures .value {
-  font-size: clamp(1.375rem, 3vw, 1.75rem);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
-.figures .sub {
-  margin-top: 0.125rem;
-  font-size: 0.75rem;
-  font-weight: 400;
-  opacity: 0.6;
-}
-
-/* Etapas segmentadas */
-.stepper {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: 0.375rem;
-  margin-top: 1.25rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--color-base-300);
-  list-style: none;
-}
-
-.stepper button {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-}
-
-.stepper button:disabled {
-  cursor: progress;
-}
-
-.bar {
-  height: 0.3125rem;
-  border-radius: 9999px;
-  background: var(--color-base-300);
-  transition: background 250ms ease, box-shadow 250ms ease;
-}
-
-.stepper button:hover .bar {
-  background: color-mix(in oklab, var(--color-primary) 35%, var(--color-base-300));
-}
-
-.label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.8125rem;
-  opacity: 0.6;
-}
-
-.stepper .done .bar {
-  background: color-mix(in oklab, var(--color-primary) 55%, transparent);
-}
-
-.stepper .current .bar {
-  background: var(--color-primary);
-  box-shadow: 0 0 12px color-mix(in oklab, var(--color-primary) 60%, transparent);
-}
-
-.stepper .current .label {
-  font-weight: 600;
-  opacity: 1;
 }
 
 /* Cuerpo */
@@ -383,37 +387,22 @@ async function remove() {
   .layout {
     grid-template-columns: 20rem minmax(0, 1fr);
   }
-
-  .side {
-    position: sticky;
-    top: 1.5rem;
-  }
 }
 
-.side section + section {
-  margin-top: 1.25rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--color-base-300);
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-width: 0;
 }
 
-.side h2 {
-  margin-bottom: 0.875rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.6;
+.people {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
-.pairs {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.5rem 1rem;
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.pairs dt {
-  opacity: 0.6;
+.icon {
+  font-size: 0.9375rem;
 }
 </style>

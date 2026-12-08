@@ -1,9 +1,22 @@
 <script setup lang="ts">
+// #############
+// Composables
+// #############
 useHead({ title: 'Contactos' })
 
+// #############
+// Estado reactivo
+// #############
 const search = ref('')
-const { data: contacts, error } = await useFetch<ContactRow[]>('/api/contacts', { default: () => [] })
 
+// #############
+// Carga de datos
+// #############
+const { data: contacts, error } = await useContactList()
+
+// #############
+// Computed
+// #############
 const filtered = computed(() => {
   // Por palabras, sin importar mayúsculas, tildes ni orden ("perez jose" → José Pérez)
   return contacts.value.filter((c) => matchesSearch(search.value, [c.name, ...c.emails.map((e) => e.value), ...c.phones.map((p) => p.value), c.company?.name]))

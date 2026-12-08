@@ -1,19 +1,37 @@
 import { sql } from 'drizzle-orm'
-import { pgTable, uuid, text, integer, doublePrecision, timestamp, boolean, jsonb, index, uniqueIndex, check } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, integer, doublePrecision, timestamp, date, boolean, jsonb, index, uniqueIndex, check, primaryKey } from 'drizzle-orm/pg-core'
 import type { ContactValue } from '../../shared/types/crm'
+
+/** Embudo de ventas: cada uno tiene sus propias etapas. */
+export const pipelines = pgTable('pipelines', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  order: integer('order').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+})
 
 export const stages = pgTable('stages', {
   id: uuid('id').defaultRandom().primaryKey(),
+  // cascade: borrar un pipeline borra sus etapas (el servicio exige que no tengan deals)
+  pipelineId: uuid('pipeline_id').references(() => pipelines.id, { onDelete: 'cascade' }).notNull(),
   name: text('name').notNull(),
-  color: text('color').default('badge-neutral').notNull(),
   order: integer('order').notNull(),
-})
+  // Etapa de cierre: 'won' (ganado) o 'lost' (perdido); null en las etapas abiertas
+  outcome: text('outcome'),
+}, (t) => [
+  check('stages_outcome_valid', sql`${t.outcome} in ('won', 'lost')`),
+  // Como máximo una etapa de cada tipo de cierre por pipeline
+  uniqueIndex('stages_pipeline_outcome_idx').on(t.pipelineId, t.outcome),
+  index('stages_pipeline_id_idx').on(t.pipelineId),
+])
 
 export const companies = pgTable('companies', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: text('name').notNull(),
   website: text('website'),
   industry: text('industry'),
+  // Rango de personas (clave de COMPANY_SIZES en shared/utils/deal-options.ts)
+  size: text('size'),
   // Varios correos y teléfonos (sin tipo); el primero de cada lista es el principal
   emails: text('emails').array().default(sql`'{}'::text[]`).notNull(),
   phones: text('phones').array().default(sql`'{}'::text[]`).notNull(),
@@ -52,14 +70,37 @@ export const deals = pgTable('deals', {
   value: integer('value').default(0).notNull(),
   // restrict: no se puede borrar una etapa que aún tiene deals
   stageId: uuid('stage_id').references(() => stages.id, { onDelete: 'restrict' }).notNull(),
-  contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
   position: doublePrecision('position').notNull().default(1000),
+  // Probabilidad de cierre en % (0–100)
+  probability: integer('probability'),
+  expectedCloseDate: date('expected_close_date', { mode: 'string' }),
+  // Responsable: un usuario (persona); set null si se borra el usuario
+  ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
+  // Origen del lead (clave de DEAL_SOURCES en shared/utils/deal-options.ts)
+  source: text('source'),
+  tags: text('tags').array().default(sql`'{}'::text[]`).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull().$onUpdate(() => new Date()),
 }, (t) => [
+  check('deals_probability_range', sql`${t.probability} between 0 and 100`),
+  index('deals_owner_id_idx').on(t.ownerId),
   // Cubre el filtro por etapa y el orden por posición del tablero
   index('deals_stage_position_idx').on(t.stageId, t.position),
-  index('deals_contact_id_idx').on(t.contactId),
+])
+
+/**
+ * Contactos que participan en un deal. Uno puede ser el principal (índice único
+ * parcial): de él salen el contacto y la empresa que muestran tablero y fichas.
+ */
+export const dealContacts = pgTable('deal_contacts', {
+  dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'cascade' }).notNull(),
+  contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }).notNull(),
+  isPrimary: boolean('is_primary').default(false).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.dealId, t.contactId] }),
+  uniqueIndex('deal_contacts_primary_idx').on(t.dealId).where(sql`${t.isPrimary}`),
+  index('deal_contacts_contact_id_idx').on(t.contactId),
 ])
 
 export const activities = pgTable('activities', {

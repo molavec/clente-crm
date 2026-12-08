@@ -86,3 +86,71 @@
     box-shadow: none;
   }
 }
+
+/*
+ * Lista de datos con la etiqueta arriba del valor (fichas de contacto, empresa y deal).
+ * Así el valor usa todo el ancho de la card. Cada par va en un <div> dentro del <dl>:
+ *   <dl class="fact-list"><div><dt>Industria</dt><dd>…</dd></div></dl>
+ * <dt class="fact-action"> deja un botón (p. ej. "+") a la derecha de la etiqueta.
+ */
+@layer components {
+  .fact-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    font-size: 0.875rem;
+  }
+
+  .fact-list > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .fact-list dt {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    /* color y no opacity: así un botón dentro de la etiqueta no se apaga */
+    color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+  }
+
+  .fact-list dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .fact-action {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .fact-action .btn {
+    width: 1.25rem;
+    height: 1.25rem;
+    min-height: 1.25rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1;
+  }
+}
+
+/*
+ * Inputs sin el anillo de foco separado de daisyUI (outline 2px + offset).
+ * Fuera de @layer para ganarle a daisyUI. El foco se sigue viendo (accesibilidad):
+ * el borde toma el color del campo y queda un halo suave. Respeta input-error, etc.
+ */
+.input:focus,
+.input:focus-within,
+.select:focus,
+.select:focus-within,
+.select:open,
+.textarea:focus,
+.textarea:focus-within {
+  outline: none;
+  border-color: var(--input-color, var(--color-primary));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--input-color, var(--color-primary)) 15%, transparent);
+}

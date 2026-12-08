@@ -4,7 +4,7 @@ Guía para agentes de IA que trabajan en este repositorio.
 
 ## Proyecto
 
-Mini CRM (vistas Kanban + Lista) construido con **Nuxt 4** (motor de servidor Nitro).
+**nuxtcrm**: mini CRM (vistas Kanban + Lista) construido con **Nuxt 4** (motor de servidor Nitro).
 
 - **Base de datos:** PostgreSQL + Drizzle ORM (`postgres` driver, `drizzle-kit`).
 - **UI:** Tailwind CSS v4 + daisyUI.
@@ -23,6 +23,8 @@ server/               # Backend Nitro
   mcp/                # Middleware, tools y resources MCP
 ```
 
+- Componentes agrupados por prefijo en `app/components/<grupo>/` (`app/`, `company/`, `contact/`, `deal/`, `detail/`, `icon/`, `inline/`). Nuxt quita el prefijo repetido: `deal/DealCard.vue` → `<DealCard>`. Un componente nuevo va en la carpeta de su prefijo (y el nombre del archivo lleva ese prefijo).
+- Composables de datos en `app/composables/`: por recurso, uno de carga (`useDeal(id)`, `useBoard(pipelineId)`, `usePipelineList()`, `useContactList()`…) y uno de acciones (`useDeals()`, `useContacts()`, `useCompanies()`, `usePipelines()`, `useNotes()`).
 - La lógica de negocio vive en `server/utils/crm.service.ts` y la comparten la API REST y las herramientas MCP. No dupliques lógica en los handlers.
 - Aprovecha los auto-imports de Nuxt y Nitro (`ref`, `computed`, `useFetch`, `defineEventHandler`, utilidades de `server/utils/`, etc.).
 
@@ -33,10 +35,41 @@ Todo archivo `.vue` debe cumplir:
 1. **TypeScript:** usar siempre `<script setup lang="ts">` (Composition API).
 2. **Orden de bloques:** `<script>` → `<template>` → `<style>`.
 3. **CSS scoped:** los estilos del componente van en `<style scoped>`. Los estilos globales solo en `app/assets/css/main.css`.
+4. **Orden dentro de `<script setup>`:**
+   1. Imports
+   2. Composables (`useRoute()`, composables propios, etc.)
+   3. Constantes
+   4. `defineProps` / `defineEmits` / `defineModel`
+   5. Estado reactivo (`ref`, `reactive`)
+   6. Carga de datos (`useFetch`, `useAsyncData` o composables de datos)
+   7. `computed`
+   8. Watchers (`watch`, `watchEffect`)
+   9. Ciclo de vida (`onMounted`, etc.)
+   10. Funciones
+   11. Event handlers (`handleClick`, etc.)
+
+   Cada sección lleva un título sin número con este formato (no usar `// ---`):
+
+   ```ts
+   // #############
+   // Imports
+   // #############
+   ```
+
+   - Incluir solo las secciones que el archivo usa.
+   - Los comentarios dentro de funciones se mantienen como estén.
+   - Reordenar no debe cambiar el comportamiento: una `const` (función o valor) debe declararse antes de usarse durante la inicialización (valor inicial de un `ref`, `computed` evaluado al instante, `watch` con `immediate: true`), o lanza un error TDZ. Mantener el orden de los `await` de nivel superior, porque define el orden de las peticiones. Si una dependencia impide el orden estándar, conservar el orden necesario y explicarlo con un comentario breve.
 
 ```vue
 <script setup lang="ts">
+// #############
+// Props & emits
+// #############
 const props = defineProps<{ title: string }>()
+
+// #############
+// Estado reactivo
+// #############
 const count = ref(0)
 </script>
 
@@ -53,6 +86,17 @@ const count = ref(0)
 }
 </style>
 ```
+
+## Convenciones de código
+
+- Preferir arrow functions (`const toggle = () => { ... }`).
+- Nombres:
+  - Componentes: PascalCase (`DealCard.vue`).
+  - Composables: camelCase con prefijo `use` (`useDeals.ts`).
+  - Variables y funciones: camelCase.
+  - Constantes: UPPER_SNAKE_CASE.
+  - Tipos e interfaces: PascalCase.
+- **Fetch en composables:** las llamadas a la API (`useFetch`, `$fetch`) van en composables de `app/composables/` (p. ej. `useDeals()`). Los componentes y páginas usan el composable y no llaman a `/api/...` directamente.
 
 ## Comandos
 

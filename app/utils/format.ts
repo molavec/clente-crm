@@ -33,3 +33,29 @@ export function getErrorMessage(e: unknown, fallback = 'Ocurrió un error') {
     ?? err?.statusMessage
     ?? fallback
 }
+
+const compactMoney = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', notation: 'compact', maximumFractionDigits: 1 })
+
+/** "$1,2 M": para cifras destacadas (el valor completo va en el title). */
+export function formatCompactMoney(value: number) {
+  return compactMoney.format(value)
+}
+
+/** Iniciales para avatares y logos: "María José Soto" → "MJ". */
+export function initials(name: string) {
+  return name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
+}
+
+const shortDate = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
+
+/**
+ * Cierre estimado de un deal ('AAAA-MM-DD'): días restantes ("44 días",
+ * "Mañana", "Hoy" o "Vencido") y la fecha corta. null si no hay fecha.
+ */
+export function describeClose(isoDate: string | null) {
+  if (!isoDate) return null
+  const [y, m, d] = isoDate.split('-').map(Number)
+  const days = daysUntil(isoDate)
+  const label = days > 1 ? `${days} días` : days === 1 ? 'Mañana' : days === 0 ? 'Hoy' : 'Vencido'
+  return { label, overdue: days < 0, date: shortDate.format(new Date(y!, m! - 1, d!)) }
+}

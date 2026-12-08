@@ -1,23 +1,53 @@
 <script setup lang="ts">
+// #############
+// Composables
+// #############
 const route = useRoute()
-const id = computed(() => String(route.params.id))
 const toast = useToast()
 const { confirm } = useConfirm()
+const contacts = useContacts()
+const deals = useDeals()
 
-const { data: contact, error, refresh } = await useFetch<ContactDetail>(() => `/api/contacts/${id.value}`)
-const { data: companies } = await useFetch<CompanyRow[]>('/api/companies', { default: () => [] })
+// #############
+// Constantes
+// #############
+type ContactField = 'firstName' | 'lastName' | 'role' | 'companyId'
+type ContactPatch = Partial<Record<ContactField, string | null>> | { emails: ContactValue[] } | { phones: ContactValue[] }
+
+const SINCE_FORMAT = new Intl.DateTimeFormat('es-CL', { month: 'short', year: 'numeric' })
+
+// #############
+// Estado reactivo
+// #############
+// Los "+" junto a las etiquetas Correos/Teléfonos abren el alta en su lista
+const emailsField = ref<{ add: () => void }>()
+const phonesField = ref<{ add: () => void }>()
+const linkOpen = ref(false)
+
+// #############
+// Carga de datos
+// #############
+const { data: contact, error, refresh } = await useContact(() => String(route.params.id))
+const { data: companies } = await useCompanyList()
 
 useHead({ title: () => contact.value?.name ?? 'Contacto' })
 
-const breadcrumbs = computed(() => [{ label: 'Contactos', to: '/contacts' }, { label: contact.value?.name ?? '…' }])
+// #############
+// Computed
+// #############
+const crumbs = computed(() => [{ label: 'Contactos', to: '/contacts' }, { label: contact.value?.name ?? '…' }])
 const companyOptions = computed(() => companies.value.map((c) => ({ value: c.id, label: c.name })))
+const dealsTotal = computed(() => contact.value?.deals.reduce((n, d) => n + d.value, 0) ?? 0)
+const since = computed(() => contact.value ? SINCE_FORMAT.format(new Date(contact.value.createdAt)) : '')
 
-type ContactField = 'firstName' | 'lastName' | 'role' | 'companyId'
-
+// #############
+// Funciones
+// #############
 // Guarda campos desde la edición en línea; relanza el error para que el campo siga abierto
-async function saveFields(body: Partial<Record<ContactField, string | null>> | { emails: ContactValue[] } | { phones: ContactValue[] }) {
+const saveFields = async (body: ContactPatch) => {
+  if (!contact.value) return
   try {
-    await $fetch(`/api/contacts/${id.value}`, { method: 'PATCH', body })
+    await contacts.update(contact.value.id, body)
     await refresh()
     toast.success('Contacto actualizado')
   } catch (e) {
@@ -30,30 +60,24 @@ const saveField = (field: ContactField, value: string | null) => saveFields({ [f
 
 // Encabezado: se edita el nombre completo y se reparte entre nombre y apellidos
 // según dónde cambió el texto (ver resplitFullName en shared/utils/names.ts)
-function saveFullName(value: string | null) {
+const saveFullName = (value: string | null) => {
   if (!contact.value || !value) return Promise.resolve()
   return saveFields(resplitFullName(contact.value, value))
 }
 
-const linkOpen = ref(false)
-
-const dealsTotal = computed(() => contact.value?.deals.reduce((n, d) => n + d.value, 0) ?? 0)
-const since = computed(() => contact.value
-  ? new Intl.DateTimeFormat('es-CL', { month: 'short', year: 'numeric' }).format(new Date(contact.value.createdAt))
-  : '')
-const initials = (name: string) => name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
-
-async function unlink(deal: { id: string, title: string }) {
+// #############
+// Event handlers
+// #############
+const unlink = async (deal: { id: string, title: string }) => {
   if (!contact.value) return
   const ok = await confirm({
     title: `¿Desvincular "${deal.title}"?`,
-    message: `El deal quedará sin contacto. No se borra.`,
+    message: `${contact.value.name} dejará de participar en el deal. El deal no se borra.`,
     confirmLabel: 'Desvincular',
   })
   if (!ok) return
   try {
-    // 'as string': Nitro confunde /api/deals/${id} con /api/deals/move (solo PATCH)
-    await $fetch(`/api/deals/${deal.id}` as string, { method: 'PATCH', body: { contactId: null } })
+    await deals.removeContact(deal.id, contact.value.id)
     await refresh()
     toast.success(`"${deal.title}" desvinculado`)
   } catch (e) {
@@ -61,13 +85,13 @@ async function unlink(deal: { id: string, title: string }) {
   }
 }
 
-async function remove() {
+const remove = async () => {
   if (!contact.value) return
   const n = contact.value.deals.length
   const ok = await confirm({
     title: `¿Eliminar a "${contact.value.name}"?`,
     message: [
-      n > 0 ? `Sus ${n} deal(s) quedarán sin contacto (no se borran).` : '',
+      n > 0 ? `Dejará de participar en ${n} deal(s) (los deals no se borran).` : '',
       'Las notas del contacto se borrarán. Esta acción no se puede deshacer.',
     ].filter(Boolean).join('\n'),
     confirmLabel: 'Eliminar',
@@ -75,7 +99,7 @@ async function remove() {
   })
   if (!ok) return
   try {
-    await $fetch(`/api/contacts/${id.value}`, { method: 'DELETE' })
+    await contacts.remove(contact.value.id)
     toast.success(`Contacto "${contact.value.name}" eliminado`)
     await navigateTo('/contacts')
   } catch (e) {
@@ -86,7 +110,7 @@ async function remove() {
 
 <template>
   <div>
-    <AppBreadcrumbs v-if="error" :items="breadcrumbs" />
+    <AppBreadcrumbs v-if="error" :items="crumbs" />
 
     <div v-if="error" class="alert alert-error">
       {{ error.statusCode === 404 ? 'El contacto no existe.' : 'No se pudo cargar el contacto.' }}
@@ -94,64 +118,78 @@ async function remove() {
 
     <template v-else-if="contact">
       <!-- Encabezado como en deal: nombre + cifras, luego datos clave + acciones -->
-      <header class="card bg-base-100 mb-3.5">
-        <div class="card-body head">
-          <AppBreadcrumbs class="crumbs-in" :items="breadcrumbs" />
-          <div class="row">
-            <h1 class="flex items-center gap-4">
-              <span class="avatar-big" aria-hidden="true">{{ initials(contact.name) }}</span>
-              <InlineField :value="contact.name" required input-class="input-lg text-2xl font-bold" :save="saveFullName" />
-            </h1>
-            <dl class="figures">
-              <div>
-                <dt>Deals</dt>
-                <dd>{{ contact.deals.length }}</dd>
-              </div>
-              <div>
-                <dt>Valor</dt>
-                <dd :title="formatMoney(dealsTotal)">{{ formatMoney(dealsTotal) }}</dd>
-              </div>
-              <div>
-                <dt>Contacto desde</dt>
-                <dd>{{ since }}</dd>
-              </div>
-            </dl>
-          </div>
-
-          <div class="row row-2">
-            <p class="sub">
-              <span v-if="contact.role" class="badge badge-soft badge-primary badge-sm font-semibold">{{ contact.role }}</span>
-              <template v-if="contact.company">
-                <span class="opacity-50">·</span>
-                <NuxtLink :to="`/companies/${contact.company.id}`" class="link link-hover">{{ contact.company.name }}</NuxtLink>
-              </template>
-            </p>
-            <div class="flex flex-wrap gap-2">
-              <a v-if="contact.email" :href="`mailto:${contact.email}`" class="btn btn-sm">Email</a>
-              <a v-if="contact.phone" :href="`tel:${phoneDigits(contact.phone)}`" class="btn btn-sm">Llamar</a>
-              <button class="btn btn-sm btn-ghost text-error" @click="remove">Eliminar</button>
+      <DetailHeader class="mb-3.5" :crumbs="crumbs">
+        <template #title>
+          <span class="flex items-center gap-4">
+            <AppAvatar :name="contact.name" size="lg" tone="gradient" />
+            <InlineField :value="contact.name" required input-class="input-lg text-2xl font-bold" :save="saveFullName" />
+          </span>
+        </template>
+        <template #figures>
+          <DetailFigures>
+            <div>
+              <dt>Deals</dt>
+              <dd>{{ contact.deals.length }}</dd>
             </div>
-          </div>
-        </div>
-      </header>
+            <div>
+              <dt>Valor</dt>
+              <dd :title="formatMoney(dealsTotal)">{{ formatMoney(dealsTotal) }}</dd>
+            </div>
+            <div>
+              <dt>Contacto desde</dt>
+              <dd>{{ since }}</dd>
+            </div>
+          </DetailFigures>
+        </template>
+        <template #meta>
+          <span v-if="contact.role" class="badge badge-soft badge-primary badge-sm font-semibold">{{ contact.role }}</span>
+          <template v-if="contact.company">
+            <span class="opacity-50">·</span>
+            <NuxtLink :to="`/companies/${contact.company.id}`" class="link link-hover">{{ contact.company.name }}</NuxtLink>
+          </template>
+        </template>
+        <template #actions>
+          <a v-if="contact.email" :href="`mailto:${contact.email}`" class="btn btn-sm">Email</a>
+          <a v-if="contact.phone" :href="`tel:${phoneDigits(contact.phone)}`" class="btn btn-sm">Llamar</a>
+          <button class="btn btn-sm btn-ghost text-error" @click="remove">Eliminar</button>
+        </template>
+      </DetailHeader>
 
       <div class="layout">
         <div class="column">
           <section class="card bg-base-100 shadow-sm">
             <div class="card-body">
-              <dl class="facts">
-                <dt>Nombre</dt>
-                <dd><InlineField :value="contact.firstName" required :save="(v) => saveField('firstName', v)" /></dd>
-                <dt>Apellidos</dt>
-                <dd><InlineField :value="contact.lastName" placeholder="Agregar apellidos" :save="(v) => saveField('lastName', v)" /></dd>
-                <dt>Cargo</dt>
-                <dd><InlineField :value="contact.role" placeholder="Agregar cargo" :save="(v) => saveField('role', v)" /></dd>
-                <dt>Correos</dt>
-                <dd><ContactValuesField kind="email" :values="contact.emails" :save="(emails) => saveFields({ emails })" /></dd>
-                <dt>Teléfonos</dt>
-                <dd><ContactValuesField kind="phone" :values="contact.phones" :save="(phones) => saveFields({ phones })" /></dd>
-                <dt>Creado</dt>
-                <dd>{{ formatDateTime(contact.createdAt) }}</dd>
+              <dl class="fact-list">
+                <div>
+                  <dt>Nombre</dt>
+                  <dd><InlineField :value="contact.firstName" required :save="(v) => saveField('firstName', v)" /></dd>
+                </div>
+                <div>
+                  <dt>Apellidos</dt>
+                  <dd><InlineField :value="contact.lastName" placeholder="Agregar apellidos" :save="(v) => saveField('lastName', v)" /></dd>
+                </div>
+                <div>
+                  <dt>Cargo</dt>
+                  <dd><InlineField :value="contact.role" placeholder="Agregar cargo" :save="(v) => saveField('role', v)" /></dd>
+                </div>
+                <div>
+                  <dt class="fact-action">
+                    Correos
+                    <button type="button" class="btn btn-xs btn-ghost btn-square" title="Agregar correo" aria-label="Agregar correo" @click="emailsField?.add()">+</button>
+                  </dt>
+                  <dd><ContactValuesField ref="emailsField" kind="email" :show-add="false" :values="contact.emails" :save="(emails) => saveFields({ emails })" /></dd>
+                </div>
+                <div>
+                  <dt class="fact-action">
+                    Teléfonos
+                    <button type="button" class="btn btn-xs btn-ghost btn-square" title="Agregar teléfono" aria-label="Agregar teléfono" @click="phonesField?.add()">+</button>
+                  </dt>
+                  <dd><ContactValuesField ref="phonesField" kind="phone" :show-add="false" :values="contact.phones" :save="(phones) => saveFields({ phones })" /></dd>
+                </div>
+                <div>
+                  <dt>Creado</dt>
+                  <dd>{{ formatDateTime(contact.createdAt) }}</dd>
+                </div>
               </dl>
             </div>
           </section>
@@ -163,7 +201,7 @@ async function remove() {
                 <NuxtLink v-if="contact.company" :to="`/companies/${contact.company.id}`" class="btn btn-xs btn-ghost">Ver ficha ↗</NuxtLink>
               </div>
               <div class="flex items-center gap-3">
-                <span v-if="contact.company" class="logo">{{ initials(contact.company.name) }}</span>
+                <AppAvatar v-if="contact.company" :name="contact.company.name" shape="square" tone="neutral" />
                 <div class="font-semibold min-w-0 flex-1">
                   <InlineSelect
                     :value="contact.companyId"
@@ -174,24 +212,30 @@ async function remove() {
                   />
                 </div>
               </div>
-              <dl v-if="contact.company" class="facts mt-3">
-                <dt>Industria</dt><dd>{{ contact.company.industry ?? '—' }}</dd>
-                <dt>Sitio web</dt>
-                <dd class="break-all">
-                  <a v-if="contact.company.website" :href="contact.company.website" target="_blank" rel="noopener" class="link link-hover">{{ contact.company.website }}</a>
-                  <span v-else>—</span>
-                </dd>
-                <dt>Correo</dt>
-                <dd class="break-all">
-                  <a v-if="contact.company.email" :href="`mailto:${contact.company.email}`" class="link link-hover">{{ contact.company.email }}</a>
-                  <span v-else>—</span>
-                </dd>
-                <dt>Teléfono</dt>
-                <dd>
-                  <a v-if="contact.company.phone" :href="`tel:${contact.company.phone}`" class="link link-hover">{{ contact.company.phone }}</a>
-                  <span v-else>—</span>
-                </dd>
-                <dt>Dirección</dt><dd>{{ contact.company.address ?? '—' }}</dd>
+              <dl v-if="contact.company" class="fact-list mt-4">
+                <div>
+                  <dt>Industria</dt>
+                  <dd>{{ contact.company.industry ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Sitio web</dt>
+                  <dd>
+                    <a v-if="contact.company.website" :href="contact.company.website" target="_blank" rel="noopener" class="link link-hover">{{ contact.company.website }}</a>
+                    <span v-else>—</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Correos</dt>
+                  <dd><ContactValuesList kind="email" :values="contact.company.emails" /></dd>
+                </div>
+                <div>
+                  <dt>Teléfonos</dt>
+                  <dd><ContactValuesList kind="phone" :values="contact.company.phones" /></dd>
+                </div>
+                <div>
+                  <dt>Dirección</dt>
+                  <dd>{{ contact.company.address ?? '—' }}</dd>
+                </div>
               </dl>
               <p v-else class="text-sm opacity-60 mt-1">Este contacto no pertenece a ninguna empresa.</p>
             </div>
@@ -211,7 +255,7 @@ async function remove() {
                 <li v-for="deal in contact.deals" :key="deal.id" class="item bg-base-200">
                   <NuxtLink :to="`/deals/${deal.id}`" class="item-link">
                     <span class="font-medium truncate">{{ deal.title }}</span>
-                    <span class="badge badge-sm shrink-0" :class="deal.stage.color">{{ deal.stage.name }}</span>
+                    <span class="badge badge-sm shrink-0" :class="stageBadgeClass(deal.stage.outcome)">{{ deal.stage.name }}</span>
                     <span class="font-mono text-sm ml-auto shrink-0">{{ formatMoney(deal.value) }}</span>
                   </NuxtLink>
                   <button class="btn btn-xs btn-ghost btn-square" title="Desvincular del contacto" :aria-label="`Desvincular ${deal.title}`" @click="unlink(deal)">✕</button>
@@ -233,6 +277,7 @@ async function remove() {
         :open="linkOpen"
         :contact-id="contact.id"
         :contact-name="contact.name"
+        :linked-deal-ids="contact.deals.map((d) => d.id)"
         @close="linkOpen = false"
         @linked="refresh()"
       />
@@ -241,107 +286,6 @@ async function remove() {
 </template>
 
 <style scoped>
-/* Migas dentro del encabezado: sin el aire que traen por defecto */
-.head .crumbs-in {
-  margin: -0.5rem 0 0.25rem;
-  padding-block: 0;
-}
-
-.head {
-  padding: 1.75rem;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem 2.5rem;
-}
-
-.row h1 {
-  flex: 1 1 22rem;
-  min-width: 0;
-  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
-  font-weight: 650;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-}
-
-.row-2 {
-  align-items: center;
-  margin-top: 0.5rem;
-}
-
-.sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
-}
-
-.avatar-big {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 9999px;
-  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-  color: #fff;
-  font-size: 1.125rem;
-  font-weight: 650;
-  letter-spacing: 0;
-}
-
-.logo {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 0.5rem;
-  background: var(--color-base-content);
-  color: var(--color-base-100);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.figures {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-}
-
-.figures > div {
-  padding: 0 clamp(0.875rem, 2vw, 1.5rem);
-  border-left: 1px solid var(--color-base-300);
-}
-
-.figures > div:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.figures > div:last-child {
-  padding-right: 0;
-}
-
-.figures dt {
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.6;
-}
-
-.figures dd {
-  margin-top: 0.25rem;
-  font-size: 1.25rem;
-  font-weight: 600;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
 .layout {
   display: grid;
   gap: 0.875rem;
@@ -359,17 +303,6 @@ async function remove() {
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.375rem 1rem;
-  font-size: 0.875rem;
-}
-
-.facts dt {
-  opacity: 0.6;
 }
 
 .items {
