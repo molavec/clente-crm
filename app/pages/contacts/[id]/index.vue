@@ -28,8 +28,11 @@ const linkOpen = ref(false)
 // #############
 // Carga de datos
 // #############
-const { data: contact, error, refresh } = await useContact(() => String(route.params.id))
-const { data: companies } = await useCompanyList()
+// En paralelo: la lista de empresas (selector) no depende del contacto
+const [{ data: contact, error, refresh }, { data: companies }] = await Promise.all([
+  useContact(() => String(route.params.id)),
+  useCompanyList(),
+])
 
 useHead({ title: () => contact.value?.name ?? 'Contacto' })
 

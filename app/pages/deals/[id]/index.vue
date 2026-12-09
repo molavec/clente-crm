@@ -28,10 +28,13 @@ const contactsOpen = ref(false)
 // #############
 // Carga de datos
 // #############
-const { data: deal, error, refresh } = await useDeal(() => String(route.params.id))
-// Solo las etapas del pipeline del deal (barra de etapas y botones Ganado/Perdido)
+// Los responsables no dependen del deal: se piden en paralelo
+const [{ data: deal, error, refresh }, { data: users }] = await Promise.all([
+  useDeal(() => String(route.params.id)),
+  useUsers(),
+])
+// Solo las etapas del pipeline del deal (barra de etapas y botones Ganado/Perdido): necesita el deal
 const { data: stages } = await useStages(() => deal.value?.pipeline.id)
-const { data: users } = await useUsers()
 
 useHead({ title: () => deal.value?.title ?? 'Deal' })
 

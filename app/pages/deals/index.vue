@@ -79,9 +79,9 @@ const closeDeal = () => {
   router.push({ query: rest })
 }
 
-const handleMove = async ({ deal, stageId, position }: { deal: BoardDeal, stageId: string, position: number }) => {
+const handleMove = async ({ deal, stageId, position, stageChanged }: { deal: BoardDeal, stageId: string, position: number, stageChanged: boolean }) => {
   try {
-    await deals.move(deal.id, stageId, position)
+    await deals.move(deal.id, stageId, position, { stageChanged })
     // Con filtros el tablero visible es una copia: se recarga para reflejar el cambio
     if (filtering.value) await refresh()
   } catch {

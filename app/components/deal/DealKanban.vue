@@ -16,7 +16,8 @@ const ONE_YEAR = 60 * 60 * 24 * 365
 const props = defineProps<{ stages: BoardStage[] }>()
 
 const emit = defineEmits<{
-  move: [payload: { deal: BoardDeal, stageId: string, position: number }]
+  /** stageChanged: false si solo se reordenó dentro de la etapa. */
+  move: [payload: { deal: BoardDeal, stageId: string, position: number, stageChanged: boolean }]
   open: [dealId: string]
 }>()
 
@@ -87,10 +88,11 @@ const positionBetween = (prev?: number, next?: number) => {
  * Si hereda la probabilidad, toma la de la etapa nueva.
  */
 const applyMove = (deal: BoardDeal, stage: BoardStage, position: number) => {
+  const stageChanged = deal.stageId !== stage.id
   deal.position = position
   if (deal.probabilityInherited) deal.probability = stage.probability
   deal.stageId = stage.id
-  emit('move', { deal, stageId: stage.id, position })
+  emit('move', { deal, stageId: stage.id, position, stageChanged })
 }
 
 // #############

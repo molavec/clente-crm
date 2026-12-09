@@ -46,8 +46,11 @@ export const useDeals = () => ({
   create: (body: Payload) => withPipelineRefresh($fetch<BoardDeal>('/api/deals', { method: 'POST', body })),
   update: (id: string, body: Payload) => withPipelineRefresh($fetch(`/api/deals/${id}` as string, { method: 'PATCH', body })),
   remove: (id: string) => withPipelineRefresh($fetch(`/api/deals/${id}` as string, { method: 'DELETE' })),
-  move: (dealId: string, stageId: string, position?: number) =>
-    withPipelineRefresh($fetch('/api/deals/move', { method: 'PATCH', body: { dealId, stageId, position } })),
+  /** Reordenar dentro de la misma etapa (`stageChanged: false`) no cambia las cifras del menú lateral. */
+  move: (dealId: string, stageId: string, position?: number, { stageChanged = true } = {}) => {
+    const request = $fetch('/api/deals/move', { method: 'PATCH', body: { dealId, stageId, position } })
+    return stageChanged ? withPipelineRefresh(request) : request
+  },
   addContact: (dealId: string, contactId: string) =>
     $fetch(`/api/deals/${dealId}/contacts`, { method: 'POST', body: { contactId } }),
   removeContact: (dealId: string, contactId: string) =>

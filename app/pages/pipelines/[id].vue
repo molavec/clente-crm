@@ -92,7 +92,10 @@ const handleReorder = () => {
   if (!pipeline.value) return
   const id = pipeline.value.id
   const ids = openStages.value.map((s) => s.id)
-  run(() => pipelinesApi.reorderStages(id, ids), 'Orden actualizado', 'No se pudo reordenar').then(() => {
+  // La respuesta trae el pipeline con el orden nuevo: se asigna en vez de recargarlo
+  run(async () => {
+    pipeline.value = await pipelinesApi.reorderStages(id, ids)
+  }, 'Orden actualizado', 'No se pudo reordenar', { refresh: false }).then(() => {
     // run() no recarga si falla: se restaura el orden guardado
     openStages.value = (pipeline.value?.stages ?? []).filter((s) => !s.outcome)
   })
@@ -101,7 +104,9 @@ const handleReorder = () => {
 const addStage = () => {
   if (!pipeline.value) return
   const id = pipeline.value.id
-  run(() => pipelinesApi.addStage(id, { name: 'Nueva etapa' }), 'Etapa agregada: renómbrala con un clic', 'No se pudo agregar la etapa')
+  run(async () => {
+    pipeline.value = await pipelinesApi.addStage(id, { name: 'Nueva etapa' })
+  }, 'Etapa agregada: renómbrala con un clic', 'No se pudo agregar la etapa', { refresh: false })
 }
 
 const removeStage = async (stage: PipelineStage) => {

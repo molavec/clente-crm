@@ -60,19 +60,21 @@ const thumbStyle = computed(() => (horizontal.value
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 let resizeObserver: ResizeObserver | undefined
 let mutationObserver: MutationObserver | undefined
+let frame = 0
 
 onMounted(() => {
   const el = viewport.value!
   el.addEventListener('scroll', handleScroll, { passive: true })
-  // El tamaño cambia con la ventana y con el contenido (columnas, tarjetas)
-  resizeObserver = new ResizeObserver(measure)
+  // El tamaño cambia con la ventana y con el contenido: el ResizeObserver de cada hijo
+  // ya ve crecer una columna al sumar tarjetas, así que basta con vigilar los hijos directos
+  resizeObserver = new ResizeObserver(scheduleMeasure)
   resizeObserver.observe(el)
   observeChildren()
   mutationObserver = new MutationObserver(() => {
     observeChildren()
-    measure()
+    scheduleMeasure()
   })
-  mutationObserver.observe(el, { childList: true, subtree: true })
+  mutationObserver.observe(el, { childList: true })
   measure()
 })
 
@@ -80,12 +82,22 @@ onBeforeUnmount(() => {
   viewport.value?.removeEventListener('scroll', handleScroll)
   resizeObserver?.disconnect()
   mutationObserver?.disconnect()
+  cancelAnimationFrame(frame)
   clearTimeout(hideTimer)
 })
 
 // #############
 // Funciones
 // #############
+/** Agrupa las mediciones pedidas por los observers en una por cuadro (al arrastrar llegan muchas). */
+const scheduleMeasure = () => {
+  if (frame) return
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    measure()
+  })
+}
+
 const observeChildren = () => {
   for (const child of Array.from(viewport.value?.children ?? [])) resizeObserver?.observe(child)
 }
