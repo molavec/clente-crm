@@ -15,7 +15,21 @@
 - Fichas de deal, contacto y empresa con notas y edición en línea.
 - Servidor MCP para que un agente de IA cree deals y registre notas.
 
-## Instalación rápida
+## Instalación con Docker
+
+Requisitos: Docker con `compose`. No hace falta Node ni clonar el repositorio.
+
+```bash
+mkdir nuxt-crm && cd nuxt-crm
+curl -fsSLO https://raw.githubusercontent.com/molavec/nuxt-crm/main/deploy/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/molavec/nuxt-crm/main/deploy/.env.example -o .env
+# Edita .env: define POSTGRES_PASSWORD y MCP_API_KEY (openssl rand -hex 32)
+docker compose up -d
+```
+
+Abre http://localhost:3000. Las migraciones y los datos iniciales se aplican solos al arrancar. HTTPS, actualizaciones, respaldos y n8n en la [guía de Docker](https://molavec.github.io/nuxt-crm/docs/despliegue/docker).
+
+## Desarrollo
 
 Requisitos: Node.js 22+, pnpm y Docker.
 
@@ -35,6 +49,7 @@ Abre http://localhost:3000. La guía completa está en la [documentación](https
 ```text
 app/        # Frontend del CRM (Vue + daisyUI)
 server/     # API, base de datos (Drizzle) y servidor MCP
+deploy/     # docker-compose.yml y .env.example para autoalojar
 landing/    # Sitio público: landing, documentación y blog (Docus)
 shared/     # Tipos, utilidades y tokens de tema compartidos
 ```

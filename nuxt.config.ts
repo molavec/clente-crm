@@ -35,6 +35,10 @@ export default defineNuxtConfig({
     mcpApiKey: process.env.MCP_API_KEY || 'dev-secret-key',
     // Usuario actual cuando el login está desactivado (ver server/utils/users.ts)
     defaultUserEmail: process.env.DEFAULT_USER_EMAIL || 'demo@nuxtcrm.local',
+    // Arranque en Docker: migraciones y datos iniciales al iniciar (server/plugins/bootstrap.ts).
+    // NUXT_AUTO_MIGRATE=true / NUXT_MIGRATIONS_DIR. En desarrollo: pnpm db:migrate y db:seed.
+    autoMigrate: false,
+    migrationsDir: 'server/database/migrations',
     login: {
       // Quién puede registrarse (o entrar con Google): dominios '@empresa.cl' o emails, separados por coma.
       // NUXT_LOGIN_ALLOWED_EMAILS. Vacío: nadie se registra solo (los usuarios se crean con el seed).

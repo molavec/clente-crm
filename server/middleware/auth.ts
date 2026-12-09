@@ -2,7 +2,7 @@
 // Quedan fuera el login mismo y los endpoints OAuth que usan los clientes MCP sin cookie.
 // /mcp no pasa por aquí: valida su Bearer en server/mcp/index.ts.
 
-const PUBLIC_API = ['/api/auth/', '/api/_auth/', '/api/oauth/register', '/api/oauth/token']
+const PUBLIC_API = ['/api/health', '/api/auth/', '/api/_auth/', '/api/oauth/register', '/api/oauth/token']
 
 export default defineEventHandler(async (event) => {
   if (!isAuthEnabled()) return

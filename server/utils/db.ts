@@ -8,7 +8,8 @@ let _db: PostgresJsDatabase<typeof schema> | undefined
 export function useDb() {
   if (!_db) {
     const { databaseUrl } = useRuntimeConfig()
-    _db = drizzle(postgres(databaseUrl), { schema })
+    // onnotice: silencia avisos NOTICE (p. ej. "already exists, skipping" de las migraciones)
+    _db = drizzle(postgres(databaseUrl, { onnotice: () => {} }), { schema })
   }
   return _db
 }

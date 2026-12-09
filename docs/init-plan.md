@@ -650,8 +650,9 @@ Login **opcional**: sin `NUXT_PUBLIC_LOGIN_ENABLED=true` la app sigue siendo de 
 - [ ] Tests del servicio contra una base de prueba (servicio `postgres-test` en el compose).
 - [ ] ESLint + CI.
 - [ ] Renumerado de posiciones cuando la diferencia entre vecinas sea muy pequeña (límite de precisión de la indexación fraccionaria).
-- [ ] `Dockerfile` multi-etapa de la app (build + `.output/server/index.mjs`) y servicio `app` en el compose; migraciones al desplegar.
-- [ ] README con el flujo de arranque.
+- [x] `Dockerfile` multi-etapa de la app (build + `.output/server/index.mjs`), compose de despliegue en `deploy/`; migraciones y datos iniciales al arrancar (`server/plugins/bootstrap.ts`, `NUXT_AUTO_MIGRATE`), `/api/health`.
+- [x] Imagen en GHCR (`.github/workflows/docker.yml`, amd64 + arm64).
+- [x] README con el flujo de arranque (Docker primero).
 
 ---
 
