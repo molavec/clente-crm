@@ -1,6 +1,6 @@
 # Autenticación: guía de configuración
 
-Esta guía es para quien instala y administra un servidor de nuxtcrm. Explica qué opciones de acceso hay, cómo activarlas y cómo conectar agentes IA por MCP. Los detalles de implementación están en [tecnico.md](./tecnico.md).
+Esta guía es para quien instala y administra un servidor de nuxtcrm. Explica qué opciones de acceso hay, cómo activarlas y cómo conectar agentes IA por MCP. Los detalles de implementación están en [tecnico.md](./tecnico.md), y cómo probar la conexión OAuth de un asistente en tu equipo, en [probar-oauth-en-desarrollo.md](./probar-oauth-en-desarrollo.md).
 
 ## Qué opciones hay
 

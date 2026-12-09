@@ -258,4 +258,4 @@ Al actualizar el toolkit, hay que comprobar con `curl /.well-known/oauth-protect
   6. `POST /mcp` con el Bearer.
   7. `refresh_token`: el token anterior debe dar 401.
   8. Revocar en `DELETE /api/me/connections/:id` y comprobar el 401.
-- **Cliente real:** `claude mcp add --transport http nuxtcrm http://localhost:3000/mcp` y autorizar desde el navegador.
+- **Cliente real:** `claude mcp add --transport http nuxtcrm http://localhost:3000/mcp` y autorizar desde el navegador. Paso a paso, con MCP Inspector y con túnel para claude.ai, en [probar-oauth-en-desarrollo.md](./probar-oauth-en-desarrollo.md).
