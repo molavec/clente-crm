@@ -25,8 +25,3 @@ export const defineNoteCreateHandler = (type: NoteTargetType) =>
     setResponseStatus(event, 201)
     return createNote({ type, id }, content, author.id)
   })
-
-/** Resultado de una herramienta MCP: el valor como JSON legible. */
-export const jsonResult = (value: unknown) => ({
-  content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }],
-})
