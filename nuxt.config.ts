@@ -18,6 +18,11 @@ export default defineNuxtConfig({
     mcpApiKey: process.env.MCP_API_KEY || 'dev-secret-key',
     // Usuario actual mientras no haya login (ver server/utils/users.ts)
     defaultUserEmail: process.env.DEFAULT_USER_EMAIL || 'demo@nuxtcrm.local',
+    public: {
+      // Enlace "Código fuente" (AGPLv3, sección 13). Si modificas la app y la ofreces a
+      // terceros, apunta NUXT_PUBLIC_SOURCE_URL a tu propio repositorio.
+      sourceUrl: 'https://github.com/molavec/nuxt-crm',
+    },
   },
   mcp: {
     name: 'nuxtcrm-mcp',

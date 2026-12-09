@@ -15,6 +15,7 @@ const viewsApi = useViews()
 const { openViewDialog } = useViewDialog()
 const { confirm } = useConfirm()
 const { toggle: toggleTheme } = useTheme()
+const { sourceUrl } = useRuntimeConfig().public
 
 // #############
 // Constantes
@@ -260,6 +261,12 @@ const handleNewPipeline = async () => {
           </ul>
         </section>
 
+        <!-- Atribución y aviso AGPLv3 (secciones 7b y 13, ver NOTICE): deben mantenerse visibles -->
+        <footer class="panel-foot">
+          <a href="https://github.com/molavec/nuxt-crm" target="_blank" rel="noopener">Powered by Nuxt CRM</a>
+          · <a :href="sourceUrl" target="_blank" rel="noopener">Código fuente</a>
+          · <span title="GNU Affero General Public License v3">AGPLv3</span>
+        </footer>
       </div>
     </aside>
   </div>
@@ -395,6 +402,18 @@ const handleNewPipeline = async () => {
 }
 
 /* Ancho fijo por dentro: al cerrar no se reacomoda el contenido */
+.panel-foot {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-base-300);
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.panel-foot a:hover {
+  color: var(--color-primary);
+}
+
 .panel-inner {
   display: flex;
   flex-direction: column;

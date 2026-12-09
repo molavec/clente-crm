@@ -1,0 +1,14 @@
+Nuxt CRM
+Copyright (C) 2026 Miguel Olave
+
+Este programa se distribuye bajo la GNU Affero General Public License, versión 3 (ver LICENSE),
+con los siguientes términos adicionales, permitidos por la sección 7(b) de esa licencia:
+
+1. Atribución. Toda copia o versión modificada que se ofrezca a usuarios (incluso a través de
+   una red) debe mantener, en un lugar visible de su interfaz, la atribución razonable
+   "Powered by Nuxt CRM" junto con un enlace a https://github.com/molavec/nuxt-crm.
+
+2. Código fuente. Se debe conservar en la interfaz el enlace "Código fuente" que permite a los
+   usuarios obtener el código correspondiente de la versión que están usando (sección 13).
+
+Estos términos no limitan ningún otro derecho que otorga la licencia.

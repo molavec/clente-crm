@@ -1,75 +1,63 @@
-# Nuxt Minimal Starter
+# Nuxt CRM
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+**El CRM Open Source hecho con Nuxt.** Gestiona tus deals, contactos y organizaciones con un tablero Kanban, listas con filtros y vistas guardadas, y agentes IA vía MCP. Autoalojado y gratis.
 
-## Setup
+> Me cansé de pagar por un CRM. Así que hice uno.
 
-Make sure to install dependencies:
+- **Sitio y documentación:** https://molavec.github.io/nuxt-crm
+- **Stack:** Vue · Nuxt · daisyUI · Drizzle · PostgreSQL
+
+## Funciones
+
+- Tablero en carriles: arrastra deals entre etapas, contrae etapas, KPIs del pipeline.
+- Probabilidad por etapa, ajustable a mano en cada deal.
+- Listas de deals, contactos y empresas con filtros, orden, columnas y vistas guardadas.
+- Fichas de deal, contacto y empresa con notas y edición en línea.
+- Servidor MCP para que un agente de IA cree deals y registre notas.
+
+## Instalación rápida
+
+Requisitos: Node.js 22+, pnpm y Docker.
 
 ```bash
-# npm
-npm install
-
-# pnpm
+git clone https://github.com/molavec/nuxt-crm.git
+cd nuxt-crm
 pnpm install
-
-# yarn
-yarn install
-
-# bun
-bun install
-```
-
-## Development Server
-
-Start the development server on `http://localhost:3000`:
-
-```bash
-# npm
-npm run dev
-
-# pnpm
+cp .env.example .env
+pnpm db:up && pnpm db:migrate && pnpm db:seed
 pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
 ```
 
-## Production
+Abre http://localhost:3000. La guía completa está en la [documentación](https://molavec.github.io/nuxt-crm/docs/primeros-pasos/instalacion).
 
-Build the application for production:
+## Estructura
 
-```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
+```text
+app/        # Frontend del CRM (Vue + daisyUI)
+server/     # API, base de datos (Drizzle) y servidor MCP
+landing/    # Sitio público: landing, documentación y blog (Docus)
+shared/     # Tipos, utilidades y tokens de tema compartidos
 ```
 
-Locally preview production build:
+`pnpm landing:dev` levanta el sitio público en el puerto 3100.
 
-```bash
-# npm
-npm run preview
+## Contribuir
 
-# pnpm
-pnpm preview
+¡Las contribuciones son bienvenidas! Lee [CONTRIBUTING.md](CONTRIBUTING.md) antes de abrir un pull request.
 
-# yarn
-yarn preview
+## Licencia
 
-# bun
-bun run preview
-```
+Copyright (C) 2026 Miguel Olave
 
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+Este programa es software libre: puedes redistribuirlo y/o modificarlo bajo los términos de la
+GNU Affero General Public License publicada por la Free Software Foundation, versión 3.
+
+Este programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; ni
+siquiera la garantía implícita de COMERCIABILIDAD o IDONEIDAD PARA UN PROPÓSITO PARTICULAR.
+Consulta la GNU Affero General Public License para más detalles. Deberías haber recibido una
+copia junto con este programa en el archivo [LICENSE](LICENSE); si no, consulta
+<https://www.gnu.org/licenses/>.
+
+**Términos adicionales (AGPLv3, sección 7b):** consulta [NOTICE](NOTICE). En resumen: las
+versiones que se ofrezcan a usuarios deben conservar el aviso "Código fuente · AGPLv3" con el
+enlace al código, y la atribución "Powered by Nuxt CRM".
