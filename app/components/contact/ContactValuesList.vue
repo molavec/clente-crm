@@ -19,7 +19,7 @@ const items = computed(() => props.values.map((v): { value: string, label?: stri
 // #############
 // Funciones
 // #############
-const href = (value: string) => (props.kind === 'email' ? `mailto:${value}` : `tel:${phoneDigits(value)}`)
+const href = (value: string) => contactHref(props.kind, value)
 </script>
 
 <template>

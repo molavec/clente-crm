@@ -9,10 +9,10 @@ const toast = useToast()
 const deals = useDeals()
 
 // Desde un contacto llega ?contactId=<id>; desde el tablero, ?pipeline=<id> (y puede llegar ?stageId=<id>)
-const contactId = typeof route.query.contactId === 'string' ? route.query.contactId : null
-const stageId = typeof route.query.stageId === 'string' ? route.query.stageId : undefined
-const pipelineId = typeof route.query.pipeline === 'string' ? route.query.pipeline : undefined
-const backTo = contactId ? `/contacts/${contactId}` : pipelineId ? `/deals?pipeline=${pipelineId}` : '/deals'
+const contactId = queryString(route.query.contactId)
+const stageId = queryString(route.query.stageId) ?? undefined
+const pipelineId = queryString(route.query.pipeline) ?? undefined
+const backTo = contactId ? `/contacts/${contactId}` : pipelineId ? boardPath(pipelineId) : '/deals'
 
 // #############
 // Estado reactivo

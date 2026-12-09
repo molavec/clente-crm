@@ -38,7 +38,7 @@ const addNote = async () => {
     content.value = ''
     await refresh()
   } catch (e) {
-    error.value = (e as { statusMessage?: string }).statusMessage ?? 'No se pudo guardar la nota'
+    error.value = getErrorMessage(e, 'No se pudo guardar la nota')
   } finally {
     saving.value = false
   }

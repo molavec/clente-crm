@@ -18,7 +18,7 @@ export const useListFilters = async (resource: ViewResource) => {
   const views = computed(() => [...DEFAULT_VIEWS[resource], ...saved.value.filter((v) => v.resource === resource)])
 
   const activeView = computed(() => {
-    const id = typeof route.query.view === 'string' ? route.query.view : null
+    const id = queryString(route.query.view)
     return views.value.find((v) => v.id === id) ?? DEFAULT_VIEWS[resource][0]!
   })
 

@@ -59,7 +59,7 @@ const currentSection = computed(() => SECTIONS.find((s) => s.id === section.valu
 /** Pipeline abierto: el del tablero (?pipeline=<id> o, sin él, el primero) o el de /pipelines/<id>. */
 const activePipelineId = computed(() => {
   if (route.path === '/deals') {
-    return typeof route.query.pipeline === 'string' ? route.query.pipeline : pipelines.value[0]?.id ?? null
+    return queryString(route.query.pipeline) ?? pipelines.value[0]?.id ?? null
   }
   if (route.path.startsWith('/pipelines/')) return String(route.params.id ?? '')
   return null
@@ -80,7 +80,7 @@ const sectionViews = computed(() => [...DEFAULT_VIEWS[section.value], ...savedVi
 /** Vista aplicada en el listado abierto (?view=<id>; sin ella, la primera). Null fuera del listado. */
 const activeViewId = computed(() => {
   if (route.path !== VIEW_RESOURCE_PATHS[section.value]) return null
-  const id = typeof route.query.view === 'string' ? route.query.view : null
+  const id = queryString(route.query.view)
   return sectionViews.value.some((v) => v.id === id) ? id : sectionViews.value[0]?.id ?? null
 })
 

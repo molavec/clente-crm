@@ -48,11 +48,11 @@ const collapsedPrefs = useCookie<Record<string, boolean>>('board-collapsed', { d
 const colors = computed(() => stageColors(props.stages))
 
 /** Iniciales del responsable de cada deal, por id de usuario. */
-const initials = computed(() => new Map(users.value.map((u) => [u.id, userInitials(u.name)])))
+const ownerInitials = computed(() => new Map(users.value.map((u) => [u.id, initials(u.name)])))
 
 /** Monto de cada etapa y su proporción respecto de la etapa con más monto (barra del carril). */
 const totals = computed(() => {
-  const sums = new Map(props.stages.map((stage) => [stage.id, stage.deals.reduce((sum, deal) => sum + deal.value, 0)]))
+  const sums = new Map(props.stages.map((stage) => [stage.id, sumValues(stage.deals)]))
   const max = Math.max(1, ...sums.values())
   return new Map([...sums].map(([id, total]) => [id, { total, share: total / max }]))
 })
@@ -73,8 +73,6 @@ const isCollapsed = (stage: BoardStage) => collapsedPrefs.value[stage.id] ?? (st
 
 /** Color del carril: verde de claro a oscuro según avanza la etapa; Ganado verde y Perdido rojo. */
 const stageAccent = (stage: BoardStage) => ({ '--stage': colors.value[stage.id] })
-
-const userInitials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
 
 /** Indexación fraccionaria: la posición nueva queda entre las vecinas. */
 const positionBetween = (prev?: number, next?: number) => {
@@ -189,7 +187,7 @@ const handleToggle = (stage: BoardStage) => {
               v-for="deal in stage.deals"
               :key="deal.id"
               :deal="deal"
-              :owner="deal.ownerId ? initials.get(deal.ownerId) : undefined"
+              :owner="deal.ownerId ? ownerInitials.get(deal.ownerId) : undefined"
               @click="emit('open', deal.id)"
               @keydown.enter="emit('open', deal.id)"
             />

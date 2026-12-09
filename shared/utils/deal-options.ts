@@ -35,6 +35,11 @@ export function stageBadgeClass(outcome: StageOutcome) {
   return tone ? `badge-${tone}` : ''
 }
 
+/** Texto visible de una clave (DEAL_SOURCES, COMPANY_SIZES...); si no se conoce, la clave tal cual. */
+export function optionLabel(map: Record<string, string>, key: string | null | undefined) {
+  return key ? map[key] ?? key : null
+}
+
 /** Opciones para un <select> a partir de un mapa clave → texto. */
 export function toOptions(map: Record<string, string>) {
   return Object.entries(map).map(([value, label]) => ({ value, label }))

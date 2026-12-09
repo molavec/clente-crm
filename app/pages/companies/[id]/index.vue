@@ -15,7 +15,6 @@ type CompanyField = 'name' | 'website' | 'industry' | 'size' | 'address'
 type CompanyPatch = Partial<Record<CompanyField, string | null>> | { emails: string[] } | { phones: string[] }
 
 const SIZE_OPTIONS = toOptions(COMPANY_SIZES)
-const SINCE_FORMAT = new Intl.DateTimeFormat('es-CL', { month: 'short', year: 'numeric' })
 
 // #############
 // Estado reactivo
@@ -37,8 +36,8 @@ useHead({ title: () => company.value?.name ?? 'Empresa' })
 // #############
 const crumbs = computed(() => [{ label: 'Empresas', to: '/companies' }, { label: company.value?.name ?? '…' }])
 const dealCount = computed(() => company.value?.deals.length ?? 0)
-const dealsTotal = computed(() => company.value?.deals.reduce((n, d) => n + d.value, 0) ?? 0)
-const since = computed(() => company.value ? SINCE_FORMAT.format(new Date(company.value.createdAt)) : '')
+const dealsTotal = computed(() => sumValues(company.value?.deals ?? []))
+const since = computed(() => company.value ? formatMonthYear(company.value.createdAt) : '')
 
 // #############
 // Funciones
@@ -142,8 +141,8 @@ const remove = async () => {
           </template>
         </template>
         <template #actions>
-          <a v-if="company.email" :href="`mailto:${company.email}`" class="btn btn-sm">Email</a>
-          <a v-if="company.phone" :href="`tel:${phoneDigits(company.phone)}`" class="btn btn-sm">Llamar</a>
+          <a v-if="company.email" :href="contactHref('email', company.email)" class="btn btn-sm">Email</a>
+          <a v-if="company.phone" :href="contactHref('phone', company.phone)" class="btn btn-sm">Llamar</a>
           <button class="btn btn-sm btn-ghost text-error" @click="remove">Eliminar</button>
         </template>
       </DetailHeader>

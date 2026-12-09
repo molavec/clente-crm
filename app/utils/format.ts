@@ -43,10 +43,28 @@ export function formatCompactMoney(value: number) {
 
 /** Iniciales para avatares y logos: "María José Soto" → "MJ". */
 export function initials(name: string) {
-  return name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 }
 
 const shortDate = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
+const monthYear = new Intl.DateTimeFormat('es-CL', { month: 'short', year: 'numeric' })
+
+/** Fecha corta: "8 dic 2026". Acepta ISO completo o 'AAAA-MM-DD' (como fecha local, sin desfase de zona). */
+export function formatShortDate(iso: string | null | undefined) {
+  if (!iso) return null
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return shortDate.format(new Date(y!, m! - 1, d!))
+}
+
+/** "dic 2026" (p. ej. "cliente desde"). */
+export function formatMonthYear(iso: string) {
+  return monthYear.format(new Date(iso))
+}
+
+/** Suma de los valores de una lista de deals. */
+export function sumValues(deals: { value: number }[]) {
+  return deals.reduce((sum, deal) => sum + deal.value, 0)
+}
 
 /**
  * Cierre estimado de un deal ('AAAA-MM-DD'): días restantes ("44 días",
@@ -54,8 +72,7 @@ const shortDate = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'sho
  */
 export function describeClose(isoDate: string | null) {
   if (!isoDate) return null
-  const [y, m, d] = isoDate.split('-').map(Number)
   const days = daysUntil(isoDate)
   const label = days > 1 ? `${days} días` : days === 1 ? 'Mañana' : days === 0 ? 'Hoy' : 'Vencido'
-  return { label, overdue: days < 0, date: shortDate.format(new Date(y!, m! - 1, d!)) }
+  return { label, overdue: days < 0, date: formatShortDate(isoDate)! }
 }

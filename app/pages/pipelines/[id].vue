@@ -41,7 +41,7 @@ useHead({ title: () => (pipeline.value ? `Configurar ${pipeline.value.name}` : '
 // #############
 // Computed
 // #############
-const boardLink = computed(() => `/deals?pipeline=${pipeline.value?.id ?? ''}`)
+const boardLink = computed(() => boardPath(pipeline.value?.id ?? ''))
 const crumbs = computed(() => [{ label: pipeline.value?.name ?? 'Pipeline', to: boardLink.value }, { label: 'Configuración' }])
 const closingStages = computed(() => pipeline.value?.stages.filter((s) => s.outcome) ?? [])
 // Con openStages (el orden arrastrado) para que el degradado se actualice al reordenar

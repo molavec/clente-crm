@@ -37,7 +37,7 @@ useHead({ title: () => deal.value?.title ?? 'Deal' })
 // #############
 // Computed
 // #############
-const boardLink = computed(() => (deal.value ? `/deals?pipeline=${deal.value.pipeline.id}` : '/deals'))
+const boardLink = computed(() => (deal.value ? boardPath(deal.value.pipeline.id) : '/deals'))
 const crumbs = computed(() => [{ label: deal.value?.pipeline.name ?? 'Deals', to: boardLink.value }, { label: deal.value?.title ?? '…' }])
 const ownerOptions = computed(() => users.value.map((u) => ({ value: u.id, label: u.name })))
 
@@ -52,7 +52,7 @@ const contactTarget = computed(() => deal.value && {
 
 const companySize = computed(() => {
   const size = deal.value?.company?.size
-  return size ? (COMPANY_SIZES as Record<string, string>)[size] ?? size : null
+  return optionLabel(COMPANY_SIZES, size)
 })
 
 // Cierre estimado: días restantes + fecha corta

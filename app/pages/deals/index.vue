@@ -23,7 +23,7 @@ const { data: pipelines } = await usePipelineList()
 // Excepción al orden: este computed va antes de useBoard, que lo necesita para su URL.
 // Pipeline del tablero: el de ?pipeline=<id> o, sin él, el primero
 const pipeline = computed(() => {
-  const id = typeof route.query.pipeline === 'string' ? route.query.pipeline : null
+  const id = queryString(route.query.pipeline)
   return pipelines.value.find((p) => p.id === id) ?? (id ? null : pipelines.value[0] ?? null)
 })
 
@@ -57,7 +57,7 @@ const shownCount = computed(() => visibleBoard.value.reduce((n, s) => n + s.deal
 const totalCount = computed(() => board.value.reduce((n, s) => n + s.deals.length, 0))
 
 // El deal abierto vive en la URL (?deal=<id>): el link se puede compartir y "atrás" cierra el panel
-const openDealId = computed(() => (typeof route.query.deal === 'string' ? route.query.deal : null))
+const openDealId = computed(() => queryString(route.query.deal))
 
 // #############
 // Watchers

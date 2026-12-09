@@ -66,7 +66,7 @@ const commit = async (next: Item[]) => {
 
 const without = (i: number) => items.value.filter((_, j) => j !== i)
 
-const href = (value: string) => (props.kind === 'email' ? `mailto:${value}` : `tel:${phoneDigits(value)}`)
+const href = (value: string) => contactHref(props.kind, value)
 
 const startEdit = async (target: number | 'new') => {
   const current = target === 'new' ? null : items.value[target]

@@ -31,8 +31,8 @@ withDefaults(defineProps<{
       </p>
     </div>
     <div class="reach">
-      <a v-if="contact.email" :href="`mailto:${contact.email}`" class="btn btn-xs btn-ghost btn-square" :title="`Escribir a ${contact.email}`">✉</a>
-      <a v-if="contact.phone" :href="`tel:${phoneDigits(contact.phone)}`" class="btn btn-xs btn-ghost btn-square" :title="`Llamar a ${contact.phone}`">☎</a>
+      <a v-if="contact.email" :href="contactHref('email', contact.email)" class="btn btn-xs btn-ghost btn-square" :title="`Escribir a ${contact.email}`">✉</a>
+      <a v-if="contact.phone" :href="contactHref('phone', contact.phone)" class="btn btn-xs btn-ghost btn-square" :title="`Llamar a ${contact.phone}`">☎</a>
     </div>
     <div v-if="$slots.actions" class="manage">
       <slot name="actions" />

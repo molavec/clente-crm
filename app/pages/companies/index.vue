@@ -15,7 +15,7 @@ useHead({ title: 'Empresas' })
 const COLUMNS: TableColumn<CompanyRow>[] = [
   { key: 'name', label: 'Nombre', value: (c) => c.name },
   { key: 'industry', label: 'Industria', value: (c) => c.industry },
-  { key: 'size', label: 'Tamaño', value: (c) => (c.size ? COMPANY_SIZES[c.size as keyof typeof COMPANY_SIZES] ?? c.size : null), sortValue: (c) => sizeRank(c.size), hidden: true },
+  { key: 'size', label: 'Tamaño', value: (c) => optionLabel(COMPANY_SIZES, c.size), sortValue: (c) => sizeRank(c.size), hidden: true },
   { key: 'website', label: 'Sitio web', value: (c) => c.website },
   { key: 'email', label: 'Email', value: (c) => c.email, hidden: true },
   { key: 'phone', label: 'Teléfono', value: (c) => c.phone, hidden: true },

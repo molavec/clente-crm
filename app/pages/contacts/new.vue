@@ -14,7 +14,7 @@ const toast = useToast()
 const contacts = useContacts()
 
 // Desde la página de una empresa llega ?companyId=<id> para precargarla
-const companyId = typeof route.query.companyId === 'string' ? route.query.companyId : null
+const companyId = queryString(route.query.companyId)
 const backTo = companyId ? `/companies/${companyId}` : '/contacts'
 
 // #############

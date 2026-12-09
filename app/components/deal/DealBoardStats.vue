@@ -22,7 +22,7 @@ const stats = computed(() => {
   for (const stage of props.stages) {
     const bucket = acc[stage.outcome ?? 'open']
     bucket.count += stage.deals.length
-    bucket.value += stage.deals.reduce((sum, deal) => sum + deal.value, 0)
+    bucket.value += sumValues(stage.deals)
   }
   return KINDS.map((kind) => ({ ...kind, ...acc[kind.id] }))
 })

@@ -47,7 +47,7 @@ const columns = computed<TableColumn<DealRow>[]>(() => [
   { key: 'probability', label: 'Probabilidad', value: (d) => `${d.probability}%`, sortValue: (d) => d.probability, align: 'right', hidden: true },
   { key: 'close', label: 'Cierre', value: (d) => formatShortDate(d.expectedCloseDate), sortValue: (d) => d.expectedCloseDate },
   { key: 'owner', label: 'Responsable', value: (d) => (d.ownerId ? ownerNames.value.get(d.ownerId) : null), hidden: true },
-  { key: 'source', label: 'Origen', value: (d) => (d.source ? DEAL_SOURCES[d.source as keyof typeof DEAL_SOURCES] ?? d.source : null), hidden: true },
+  { key: 'source', label: 'Origen', value: (d) => optionLabel(DEAL_SOURCES, d.source), hidden: true },
   { key: 'tags', label: 'Etiquetas', value: (d) => d.tags.join(', ') || null, hidden: true },
   { key: 'created', label: 'Creado', value: (d) => formatShortDate(d.createdAt), sortValue: (d) => d.createdAt, hidden: true },
   { key: 'updated', label: 'Actualizado', value: (d) => formatShortDate(d.updatedAt), sortValue: (d) => d.updatedAt, hidden: true },

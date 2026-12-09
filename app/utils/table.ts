@@ -32,12 +32,3 @@ export const compareCells = (a: CellValue, b: CellValue, dir: SortDir) => {
   const result = typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b))
   return dir === 'asc' ? result : -result
 }
-
-const shortDate = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
-
-/** Fecha corta para celdas: "8 dic 2026". Acepta ISO completo o 'AAAA-MM-DD'. */
-export const formatShortDate = (iso: string | null | undefined) => {
-  if (!iso) return null
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
-  return shortDate.format(new Date(y!, m! - 1, d!))
-}

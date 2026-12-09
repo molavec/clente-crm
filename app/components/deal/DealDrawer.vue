@@ -41,11 +41,11 @@ const ready = computed(() => deal.value && deal.value.id === props.dealId)
 const close = computed(() => describeClose(deal.value?.expectedCloseDate ?? null))
 const sourceLabel = computed(() => {
   const source = deal.value?.source
-  return source ? (DEAL_SOURCES as Record<string, string>)[source] ?? source : null
+  return optionLabel(DEAL_SOURCES, source)
 })
 const companySize = computed(() => {
   const size = deal.value?.company?.size
-  return size ? (COMPANY_SIZES as Record<string, string>)[size] ?? size : null
+  return optionLabel(COMPANY_SIZES, size)
 })
 
 // #############

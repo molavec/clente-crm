@@ -29,3 +29,8 @@ export function contactLabel(kind: ContactValueKind, label: string) {
 export function phoneDigits(phone: string | null | undefined) {
   return (phone ?? '').replace(/[^\d+]/g, '')
 }
+
+/** Enlace mailto: o tel: de un correo o teléfono. */
+export function contactHref(kind: ContactValueKind, value: string) {
+  return kind === 'email' ? `mailto:${value}` : `tel:${phoneDigits(value)}`
+}
