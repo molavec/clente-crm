@@ -1,4 +1,5 @@
-import { and, eq, asc, desc, ilike, or, inArray, sql } from 'drizzle-orm'
+import { and, eq, asc, desc, ilike, or, inArray, isNull, sql, type SQL } from 'drizzle-orm'
+import type { PgTable } from 'drizzle-orm/pg-core'
 import { DEFAULT_STAGES } from '../database/default-stages'
 import { pipelines, stages, companies, contacts, deals, dealContacts, activities, notes, users, savedViews } from '../database/schema'
 import type { ViewResource } from '../../shared/utils/filters'
@@ -6,6 +7,71 @@ import type { ViewResource } from '../../shared/utils/filters'
 const POSITION_GAP = 1000
 
 type ActivitySource = 'ui' | 'mcp'
+
+/** Conexión o transacción: los helpers reciben `db` y sirven dentro y fuera de una transacción. */
+type Db = ReturnType<typeof useDb>
+
+/** Transacción con el mismo tipo que useDb() (Drizzle tipa la transacción aparte). */
+const withTx = <T>(fn: (db: Db) => Promise<T>) => useDb().transaction((tx) => fn(tx as unknown as Db))
+
+// ─── Errores y comprobaciones ───────────────────────────────────────────────
+
+/** `what` con artículo: "el deal", "la etapa"... */
+function notFound(what: string, id: string): never {
+  throw createError({ statusCode: 404, statusMessage: `No existe ${what}: ${id}` })
+}
+
+function conflict(message: string): never {
+  throw createError({ statusCode: 409, statusMessage: message })
+}
+
+/** Tablas que se comprueban por id, con su nombre para el 404. */
+const ENTITY_LABEL = new Map<typeof deals | typeof contacts | typeof companies, string>([
+  [deals, 'el deal'],
+  [contacts, 'el contacto'],
+  [companies, 'la empresa'],
+])
+
+async function assertExists(db: Db, table: typeof deals | typeof contacts | typeof companies, id: string) {
+  const [row] = await db.select({ id: table.id }).from(table).where(eq(table.id, id))
+  if (!row) notFound(ENTITY_LABEL.get(table)!, id)
+}
+
+/** Devuelve la etapa (con su outcome y probabilidad). */
+async function assertStageExists(db: Db, stageId: string) {
+  const [stage] = await db.select().from(stages).where(eq(stages.id, stageId))
+  if (!stage) notFound('la etapa', stageId)
+  return stage
+}
+
+/** PATCH sin campos: Drizzle fallaría con "No values to set" (500). */
+function assertHasChanges(input: object) {
+  if (Object.values(input).every((v) => v === undefined)) {
+    throw createError({ statusCode: 400, statusMessage: 'No hay campos para actualizar' })
+  }
+}
+
+// ─── Selects y actividad compartidos ────────────────────────────────────────
+
+const stageRefColumns = { id: stages.id, name: stages.name, outcome: sql<StageOutcome>`${stages.outcome}` }
+const companyRefColumns = { id: companies.id, name: companies.name }
+
+/** Registra en el historial del deal; lo hecho por MCP queda siempre como mcp_action. */
+const logActivity = (db: Db, dealId: string, source: ActivitySource, type: 'note' | 'stage_change', content: string) =>
+  db.insert(activities).values({ dealId, type: source === 'mcp' ? 'mcp_action' : type, content })
+
+/** El deal con el nombre de su etapa (para el texto del cambio de etapa). */
+async function getDealWithStageName(db: Db, id: string) {
+  const [current] = await db
+    .select({ deal: deals, stageName: stages.name })
+    .from(deals)
+    .innerJoin(stages, eq(deals.stageId, stages.id))
+    .where(eq(deals.id, id))
+  if (!current) notFound('el deal', id)
+  return current
+}
+
+const stageChangeText = (from: string, to: string) => `Etapa: ${from} → ${to}`
 
 /**
  * Join al contacto principal de un deal: `.leftJoin(dealContacts, primaryLink)`
@@ -88,7 +154,7 @@ export async function listPipelines() {
 export async function getPipeline(id: string) {
   const db = useDb()
   const [pipeline] = await db.select().from(pipelines).where(eq(pipelines.id, id))
-  if (!pipeline) notFound('Pipeline', id)
+  if (!pipeline) notFound('el pipeline', id)
   const rows = await db
     .select({ stage: stages, dealCount: sql<number>`count(${deals.id})::int` })
     .from(stages)
@@ -104,8 +170,7 @@ export async function getPipeline(id: string) {
 
 /** Crea un pipeline al final, con las etapas por defecto. Sin nombre: "Nuevo pipeline" (numerado si se repite). */
 export async function createPipeline(name?: string) {
-  const id = await useDb().transaction(async (tx) => {
-    const db = tx as unknown as ReturnType<typeof useDb>
+  const id = await withTx(async (db) => {
     const existing = await db.select({ name: pipelines.name, order: pipelines.order }).from(pipelines)
     const taken = new Set(existing.map((p) => p.name.toLowerCase()))
     let finalName = name ?? 'Nuevo pipeline'
@@ -121,39 +186,48 @@ export async function createPipeline(name?: string) {
 
 export async function updatePipeline(id: string, input: { name: string }) {
   const [pipeline] = await useDb().update(pipelines).set(input).where(eq(pipelines.id, id)).returning()
-  if (!pipeline) notFound('Pipeline', id)
+  if (!pipeline) notFound('el pipeline', id)
   return pipeline
+}
+
+/** count(*) con filtro. */
+async function countRows(db: Db, table: PgTable, where?: SQL) {
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(table).where(where)
+  return row!.n
 }
 
 /** Solo si no tiene deals y no es el último pipeline; sus etapas se borran con él. */
 export async function deletePipeline(id: string) {
-  const all = await listPipelines()
-  const pipeline = all.find((p) => p.id === id)
-  if (!pipeline) notFound('Pipeline', id)
-  if (all.length === 1) throw createError({ statusCode: 409, statusMessage: 'Debe quedar al menos un pipeline' })
-  if (pipeline.dealCount > 0) {
-    throw createError({ statusCode: 409, statusMessage: `"${pipeline.name}" tiene ${pipeline.dealCount} deal(s): muévelos o elimínalos antes` })
-  }
-  await useDb().delete(pipelines).where(eq(pipelines.id, id))
+  const db = useDb()
+  const [pipeline] = await db.select({ name: pipelines.name }).from(pipelines).where(eq(pipelines.id, id))
+  if (!pipeline) notFound('el pipeline', id)
+  const [pipelineCount, dealCount] = await Promise.all([
+    countRows(db, pipelines),
+    countRows(db, deals, inArray(deals.stageId, db.select({ id: stages.id }).from(stages).where(eq(stages.pipelineId, id)))),
+  ])
+  if (pipelineCount === 1) conflict('Debe quedar al menos un pipeline')
+  if (dealCount > 0) conflict(`"${pipeline.name}" tiene ${dealCount} deal(s): muévelos o elimínalos antes`)
+  await db.delete(pipelines).where(eq(pipelines.id, id))
 }
 
-/** Reescribe el orden: las etapas abiertas en el orden dado y las de cierre siempre al final. */
-async function writeStageOrder(db: ReturnType<typeof useDb>, openIds: string[], closingIds: string[]) {
-  const ids = [...openIds, ...closingIds]
-  for (const [i, stageId] of ids.entries()) {
-    await db.update(stages).set({ order: i + 1 }).where(eq(stages.id, stageId))
-  }
+/**
+ * Reescribe el orden de las etapas de un pipeline en un solo UPDATE: las abiertas
+ * en el orden dado y las de cierre (de `current`) siempre al final.
+ */
+async function writeStageOrder(db: Db, openIds: string[], current: { id: string, outcome: string | null }[]) {
+  const ids = [...openIds, ...current.filter((s) => s.outcome).map((s) => s.id)]
+  const list = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)
+  await db.update(stages).set({ order: sql`array_position(array[${list}], ${stages.id})` }).where(inArray(stages.id, ids))
 }
+
+const openStageIds = (current: { id: string, outcome: string | null }[]) => current.filter((s) => !s.outcome).map((s) => s.id)
 
 /** Agrega una etapa abierta después de las demás abiertas (antes de Ganado/Perdido). */
 export async function createStage(pipelineId: string, input: StageInput) {
-  await useDb().transaction(async (tx) => {
-    const db = tx as unknown as ReturnType<typeof useDb>
-    const { stages: current } = await getPipeline(pipelineId)
+  const { stages: current } = await getPipeline(pipelineId)
+  await withTx(async (db) => {
     const [created] = await db.insert(stages).values({ ...input, pipelineId, order: 0 }).returning({ id: stages.id })
-    const open = current.filter((s) => !s.outcome).map((s) => s.id)
-    const closing = current.filter((s) => s.outcome).map((s) => s.id)
-    await writeStageOrder(db, [...open, created!.id], closing)
+    await writeStageOrder(db, [...openStageIds(current), created!.id], current)
   })
   return getPipeline(pipelineId)
 }
@@ -161,58 +235,49 @@ export async function createStage(pipelineId: string, input: StageInput) {
 /** La probabilidad de Ganado (100) y Perdido (0) es fija. */
 export async function updateStage(id: string, input: StageUpdateInput) {
   assertHasChanges(input)
+  const db = useDb()
   if (input.probability !== undefined) {
-    const current = await assertStageExists(useDb(), id)
-    if (current.outcome) throw createError({ statusCode: 409, statusMessage: 'La probabilidad de Ganado (100%) y Perdido (0%) es fija' })
+    const current = await assertStageExists(db, id)
+    if (current.outcome) conflict('La probabilidad de Ganado (100%) y Perdido (0%) es fija')
   }
-  const [stage] = await useDb().update(stages).set(input).where(eq(stages.id, id)).returning()
-  if (!stage) notFound('Etapa', id)
+  const [stage] = await db.update(stages).set(input).where(eq(stages.id, id)).returning()
+  if (!stage) notFound('la etapa', id)
   return stage
 }
 
 /** No se borran las etapas de cierre, las que tienen deals ni la última etapa abierta. */
 export async function deleteStage(id: string) {
-  const [stage] = await useDb().select().from(stages).where(eq(stages.id, id))
-  if (!stage) notFound('Etapa', id)
-  const { stages: siblings } = await getPipeline(stage.pipelineId)
-  const current = siblings.find((s) => s.id === id)!
-  if (stage.outcome) throw createError({ statusCode: 409, statusMessage: 'Las etapas de cierre (Ganado/Perdido) no se pueden eliminar' })
-  if (current.dealCount > 0) {
-    throw createError({ statusCode: 409, statusMessage: `"${stage.name}" tiene ${current.dealCount} deal(s): muévelos antes de eliminarla` })
-  }
-  if (siblings.filter((s) => !s.outcome).length === 1) {
-    throw createError({ statusCode: 409, statusMessage: 'El pipeline necesita al menos una etapa abierta' })
-  }
-  await useDb().delete(stages).where(eq(stages.id, id))
+  const db = useDb()
+  const stage = await assertStageExists(db, id)
+  if (stage.outcome) conflict('Las etapas de cierre (Ganado/Perdido) no se pueden eliminar')
+  const [dealCount, openCount] = await Promise.all([
+    countRows(db, deals, eq(deals.stageId, id)),
+    countRows(db, stages, and(eq(stages.pipelineId, stage.pipelineId), isNull(stages.outcome))),
+  ])
+  if (dealCount > 0) conflict(`"${stage.name}" tiene ${dealCount} deal(s): muévelos antes de eliminarla`)
+  if (openCount === 1) conflict('El pipeline necesita al menos una etapa abierta')
+  await db.delete(stages).where(eq(stages.id, id))
 }
 
 /** Nuevo orden de las etapas abiertas (deben venir todas, sin las de cierre). */
 export async function reorderStages(pipelineId: string, stageIds: string[]) {
   const { stages: current } = await getPipeline(pipelineId)
-  const open = current.filter((s) => !s.outcome).map((s) => s.id)
+  const open = openStageIds(current)
   const sameSet = stageIds.length === open.length && new Set(stageIds).size === open.length && stageIds.every((id) => open.includes(id))
   if (!sameSet) {
     throw createError({ statusCode: 400, statusMessage: 'El orden debe incluir todas las etapas abiertas del pipeline y solo ellas' })
   }
-  await useDb().transaction(async (tx) => {
-    await writeStageOrder(tx as unknown as ReturnType<typeof useDb>, stageIds, current.filter((s) => s.outcome).map((s) => s.id))
-  })
+  await writeStageOrder(useDb(), stageIds, current)
   return getPipeline(pipelineId)
 }
 
 /** Posición al final de una etapa: max(position) + GAP. */
-async function nextPositionInStage(tx: ReturnType<typeof useDb>, stageId: string) {
-  const [row] = await tx
+async function nextPositionInStage(db: Db, stageId: string) {
+  const [row] = await db
     .select({ max: sql<number | null>`max(${deals.position})` })
     .from(deals)
     .where(eq(deals.stageId, stageId))
   return (row?.max ?? 0) + POSITION_GAP
-}
-
-async function assertStageExists(tx: ReturnType<typeof useDb>, stageId: string) {
-  const [stage] = await tx.select().from(stages).where(eq(stages.id, stageId))
-  if (!stage) throw createError({ statusCode: 404, statusMessage: `Etapa no encontrada: ${stageId}` })
-  return stage
 }
 
 /**
@@ -220,7 +285,7 @@ async function assertStageExists(tx: ReturnType<typeof useDb>, stageId: string) 
  * El índice único sobre lower(name) evita duplicados si dos peticiones compiten:
  * la que pierde no inserta (onConflictDoNothing) y vuelve a buscar.
  */
-async function findOrCreateCompany(tx: ReturnType<typeof useDb>, name: string) {
+async function findOrCreateCompany(tx: Db, name: string) {
   const byName = () => tx
     .select({ id: companies.id })
     .from(companies)
@@ -241,15 +306,13 @@ async function findOrCreateCompany(tx: ReturnType<typeof useDb>, name: string) {
  * Sin probabilidad indicada, el deal hereda la de su etapa (se guarda null).
  */
 export async function createDeal(input: CreateDealInput, source: ActivitySource = 'ui', ownerId: string | null = null) {
-  return useDb().transaction(async (tx) => {
-    const db = tx as unknown as ReturnType<typeof useDb>
+  return withTx(async (db) => {
     await assertStageExists(db, input.stageId)
 
     let contactId: string | null = input.contactId ?? null
 
     if (contactId) {
-      const [existing] = await db.select({ id: contacts.id }).from(contacts).where(eq(contacts.id, contactId))
-      if (!existing) throw createError({ statusCode: 404, statusMessage: `Contacto no encontrado: ${contactId}` })
+      await assertExists(db, contacts, contactId)
     } else if (input.contactName) {
       let companyId: string | null = null
       if (input.company) {
@@ -285,27 +348,15 @@ export async function createDeal(input: CreateDealInput, source: ActivitySource 
       await db.insert(dealContacts).values({ dealId: deal!.id, contactId, isPrimary: true })
     }
 
-    await db.insert(activities).values({
-      dealId: deal!.id,
-      type: source === 'mcp' ? 'mcp_action' : 'note',
-      content: source === 'mcp' ? 'Oportunidad creada por agente MCP' : 'Oportunidad creada',
-    })
+    await logActivity(db, deal!.id, source, 'note', source === 'mcp' ? 'Oportunidad creada por agente MCP' : 'Oportunidad creada')
 
     return deal!
   })
 }
 
 export async function moveDeal(input: MoveDealInput, source: ActivitySource = 'ui') {
-  return useDb().transaction(async (tx) => {
-    const db = tx as unknown as ReturnType<typeof useDb>
-
-    const [current] = await db
-      .select({ deal: deals, stageName: stages.name })
-      .from(deals)
-      .innerJoin(stages, eq(deals.stageId, stages.id))
-      .where(eq(deals.id, input.dealId))
-    if (!current) throw createError({ statusCode: 404, statusMessage: `Deal no encontrado: ${input.dealId}` })
-
+  return withTx(async (db) => {
+    const current = await getDealWithStageName(db, input.dealId)
     const target = await assertStageExists(db, input.stageId)
     const stageChanged = current.deal.stageId !== target.id
     const position = input.position ?? await nextPositionInStage(db, target.id)
@@ -319,13 +370,9 @@ export async function moveDeal(input: MoveDealInput, source: ActivitySource = 'u
     // Solo se registra actividad si cambia la etapa o hay nota (un reordenamiento no ensucia el historial)
     if (stageChanged || input.note) {
       const parts: string[] = []
-      if (stageChanged) parts.push(`Etapa: ${current.stageName} → ${target.name}`)
+      if (stageChanged) parts.push(stageChangeText(current.stageName, target.name))
       if (input.note) parts.push(input.note)
-      await db.insert(activities).values({
-        dealId: input.dealId,
-        type: source === 'mcp' ? 'mcp_action' : stageChanged ? 'stage_change' : 'note',
-        content: parts.join(' · '),
-      })
+      await logActivity(db, input.dealId, source, stageChanged ? 'stage_change' : 'note', parts.join(' · '))
     }
 
     return updated!
@@ -371,7 +418,7 @@ export async function listContacts() {
       phone: contacts.phone,
       role: contacts.role,
       createdAt: contacts.createdAt,
-      company: { id: companies.id, name: companies.name },
+      company: companyRefColumns,
       dealCount: sql<number>`count(${dealContacts.dealId})::int`,
     })
     .from(contacts)
@@ -406,44 +453,36 @@ export async function listCompanies() {
 
 // ─── Detalle ────────────────────────────────────────────────────────────────
 
-function notFound(what: string, id: string): never {
-  throw createError({ statusCode: 404, statusMessage: `${what} no encontrado: ${id}` })
-}
-
+/** El deal y sus contactos se consultan en paralelo; el 404 se decide al final. */
 export async function getDeal(id: string) {
   const db = useDb()
-  const [row] = await db
-    .select({
+  const [[row], participants] = await Promise.all([
+    db.select({
       deal: deals,
-      stage: { id: stages.id, name: stages.name, outcome: sql<StageOutcome>`${stages.outcome}` },
+      stage: stageRefColumns,
       stageProbability: stages.probability,
       pipeline: { id: pipelines.id, name: pipelines.name },
       contact: contacts,
       company: companies,
       owner: { id: users.id, name: users.name },
     })
-    .from(deals)
-    .innerJoin(stages, eq(deals.stageId, stages.id))
-    .innerJoin(pipelines, eq(stages.pipelineId, pipelines.id))
-    .leftJoin(dealContacts, primaryLink)
-    .leftJoin(contacts, eq(dealContacts.contactId, contacts.id))
-    .leftJoin(companies, eq(contacts.companyId, companies.id))
-    .leftJoin(users, eq(deals.ownerId, users.id))
-    .where(eq(deals.id, id))
-  if (!row) notFound('Deal', id)
-
-  // Todos los contactos del deal: el principal primero, luego por antigüedad
-  const participants = await db
-    .select({
-      contact: contacts,
-      isPrimary: dealContacts.isPrimary,
-      company: { id: companies.id, name: companies.name },
-    })
-    .from(dealContacts)
-    .innerJoin(contacts, eq(dealContacts.contactId, contacts.id))
-    .leftJoin(companies, eq(contacts.companyId, companies.id))
-    .where(eq(dealContacts.dealId, id))
-    .orderBy(desc(dealContacts.isPrimary), asc(dealContacts.createdAt))
+      .from(deals)
+      .innerJoin(stages, eq(deals.stageId, stages.id))
+      .innerJoin(pipelines, eq(stages.pipelineId, pipelines.id))
+      .leftJoin(dealContacts, primaryLink)
+      .leftJoin(contacts, eq(dealContacts.contactId, contacts.id))
+      .leftJoin(companies, eq(contacts.companyId, companies.id))
+      .leftJoin(users, eq(deals.ownerId, users.id))
+      .where(eq(deals.id, id)),
+    // Todos los contactos del deal: el principal primero, luego por antigüedad
+    db.select({ contact: contacts, isPrimary: dealContacts.isPrimary, company: companyRefColumns })
+      .from(dealContacts)
+      .innerJoin(contacts, eq(dealContacts.contactId, contacts.id))
+      .leftJoin(companies, eq(contacts.companyId, companies.id))
+      .where(eq(dealContacts.dealId, id))
+      .orderBy(desc(dealContacts.isPrimary), asc(dealContacts.createdAt)),
+  ])
+  if (!row) notFound('el deal', id)
 
   return {
     ...withStageProbability(row.deal, row.stageProbability),
@@ -458,47 +497,24 @@ export async function getDeal(id: string) {
 
 export async function getContact(id: string) {
   const db = useDb()
-  const [row] = await db
-    .select({ contact: contacts, company: companies })
-    .from(contacts)
-    .leftJoin(companies, eq(contacts.companyId, companies.id))
-    .where(eq(contacts.id, id))
-  if (!row) notFound('Contacto', id)
-
-  const contactDeals = await db
-    .select({
-      id: deals.id,
-      title: deals.title,
-      value: deals.value,
-      stage: { id: stages.id, name: stages.name, outcome: sql<StageOutcome>`${stages.outcome}` },
-    })
-    .from(deals)
-    .innerJoin(stages, eq(deals.stageId, stages.id))
-    .where(inArray(deals.id, dealIdsOfContact(id)))
-    .orderBy(asc(stages.order), asc(deals.position))
+  const [[row], contactDeals] = await Promise.all([
+    db.select({ contact: contacts, company: companies })
+      .from(contacts)
+      .leftJoin(companies, eq(contacts.companyId, companies.id))
+      .where(eq(contacts.id, id)),
+    db.select({ id: deals.id, title: deals.title, value: deals.value, stage: stageRefColumns })
+      .from(deals)
+      .innerJoin(stages, eq(deals.stageId, stages.id))
+      .where(inArray(deals.id, dealIdsOfContact(id)))
+      .orderBy(asc(stages.order), asc(deals.position)),
+  ])
+  if (!row) notFound('el contacto', id)
 
   return { ...row.contact, company: row.company, deals: contactDeals }
 }
 
 export async function getCompany(id: string) {
   const db = useDb()
-  const [company] = await db.select().from(companies).where(eq(companies.id, id))
-  if (!company) notFound('Empresa', id)
-
-  const companyContacts = await db
-    .select({
-      id: contacts.id,
-      name: contacts.name,
-      email: contacts.email,
-      phone: contacts.phone,
-      dealCount: sql<number>`count(${dealContacts.dealId})::int`,
-    })
-    .from(contacts)
-    .leftJoin(dealContacts, eq(dealContacts.contactId, contacts.id))
-    .where(eq(contacts.companyId, id))
-    .groupBy(contacts.id)
-    .orderBy(asc(contacts.name))
-
   // Deals de la empresa: aquellos en que participa alguno de sus contactos
   // (un deal no tiene empresa propia). Cada deal una vez, con su contacto principal.
   const companyDealIds = db
@@ -506,33 +522,45 @@ export async function getCompany(id: string) {
     .from(dealContacts)
     .innerJoin(contacts, eq(dealContacts.contactId, contacts.id))
     .where(eq(contacts.companyId, id))
-  const companyDeals = await db
-    .select({
+
+  const [[company], companyContacts, companyDeals] = await Promise.all([
+    db.select().from(companies).where(eq(companies.id, id)),
+    db.select({
+      id: contacts.id,
+      name: contacts.name,
+      email: contacts.email,
+      phone: contacts.phone,
+      dealCount: sql<number>`count(${dealContacts.dealId})::int`,
+    })
+      .from(contacts)
+      .leftJoin(dealContacts, eq(dealContacts.contactId, contacts.id))
+      .where(eq(contacts.companyId, id))
+      .groupBy(contacts.id)
+      .orderBy(asc(contacts.name)),
+    db.select({
       id: deals.id,
       title: deals.title,
       value: deals.value,
-      stage: { id: stages.id, name: stages.name, outcome: sql<StageOutcome>`${stages.outcome}` },
+      stage: stageRefColumns,
       contact: { id: contacts.id, name: contacts.name },
     })
-    .from(deals)
-    .innerJoin(stages, eq(deals.stageId, stages.id))
-    .leftJoin(dealContacts, primaryLink)
-    .leftJoin(contacts, eq(dealContacts.contactId, contacts.id))
-    .where(inArray(deals.id, companyDealIds))
-    .orderBy(asc(stages.order), asc(deals.position))
+      .from(deals)
+      .innerJoin(stages, eq(deals.stageId, stages.id))
+      .leftJoin(dealContacts, primaryLink)
+      .leftJoin(contacts, eq(dealContacts.contactId, contacts.id))
+      .where(inArray(deals.id, companyDealIds))
+      .orderBy(asc(stages.order), asc(deals.position)),
+  ])
+  if (!company) notFound('la empresa', id)
 
   return { ...company, contacts: companyContacts, deals: companyDeals }
 }
 
 // ─── Notas ──────────────────────────────────────────────────────────────────
 
-const NOTE_TARGET_LABEL = { deal: 'Deal', contact: 'Contacto', company: 'Empresa' } as const
+const NOTE_TARGET_TABLE = { deal: deals, contact: contacts, company: companies } as const
 
-async function assertNoteTargetExists({ type, id }: NoteTarget) {
-  const table = { deal: deals, contact: contacts, company: companies }[type]
-  const [row] = await useDb().select({ id: table.id }).from(table).where(eq(table.id, id))
-  if (!row) notFound(NOTE_TARGET_LABEL[type], id)
-}
+const assertNoteTargetExists = ({ type, id }: NoteTarget) => assertExists(useDb(), NOTE_TARGET_TABLE[type], id)
 
 /** Select base: nota + autor + deal de origen (para mostrar de qué deal viene). */
 function selectNotes() {
@@ -557,8 +585,6 @@ function selectNotes() {
  * - company: solo las suyas
  */
 export async function listNotes(target: NoteTarget) {
-  await assertNoteTargetExists(target)
-
   const where = {
     deal: () => eq(notes.dealId, target.id),
     contact: () => or(
@@ -568,7 +594,11 @@ export async function listNotes(target: NoteTarget) {
     company: () => eq(notes.companyId, target.id),
   }[target.type]()
 
-  return selectNotes().where(where).orderBy(desc(notes.createdAt))
+  const [, list] = await Promise.all([
+    assertNoteTargetExists(target),
+    selectNotes().where(where).orderBy(desc(notes.createdAt)),
+  ])
+  return list
 }
 
 export async function createNote(target: NoteTarget, content: string, authorId: string) {
@@ -603,17 +633,11 @@ function normalizeWebsite(website: string | null | undefined) {
   return /^https?:\/\//i.test(website) ? website : `https://${website}`
 }
 
-async function assertCompanyExists(id: string | null | undefined) {
-  if (!id) return
-  const [row] = await useDb().select({ id: companies.id }).from(companies).where(eq(companies.id, id))
-  if (!row) notFound('Empresa', id)
-}
-
 /** El responsable de un deal debe ser una persona, no un usuario de sistema. */
-async function assertOwnerIsPerson(id: string | null | undefined) {
+async function assertOwnerIsPerson(db: Db, id: string | null | undefined) {
   if (!id) return
-  const [row] = await useDb().select({ isSystem: users.isSystem }).from(users).where(eq(users.id, id))
-  if (!row) notFound('Usuario', id)
+  const [row] = await db.select({ isSystem: users.isSystem }).from(users).where(eq(users.id, id))
+  if (!row) notFound('el usuario', id)
   if (row.isSystem) throw createError({ statusCode: 400, statusMessage: 'El responsable debe ser una persona' })
 }
 
@@ -626,13 +650,9 @@ export async function listUsers() {
     .orderBy(asc(users.name))
 }
 
-async function assertContactExists(id: string | null | undefined) {
-  if (!id) return
-  const [row] = await useDb().select({ id: contacts.id }).from(contacts).where(eq(contacts.id, id))
-  if (!row) notFound('Contacto', id)
-}
-
 // Empresas
+
+const companyNameTaken = (name: string | undefined) => conflict(`Ya existe una empresa llamada "${name}"`)
 
 export async function createCompany(input: CompanyInput) {
   try {
@@ -642,7 +662,7 @@ export async function createCompany(input: CompanyInput) {
       .returning()
     return company!
   } catch (e) {
-    if (isUniqueViolation(e)) throw createError({ statusCode: 409, statusMessage: `Ya existe una empresa llamada "${input.name}"` })
+    if (isUniqueViolation(e)) companyNameTaken(input.name)
     throw e
   }
 }
@@ -655,10 +675,10 @@ export async function updateCompany(id: string, input: CompanyUpdateInput) {
       .set({ ...input, website: normalizeWebsite(input.website) })
       .where(eq(companies.id, id))
       .returning()
-    if (!company) notFound('Empresa', id)
+    if (!company) notFound('la empresa', id)
     return company
   } catch (e) {
-    if (isUniqueViolation(e)) throw createError({ statusCode: 409, statusMessage: `Ya existe una empresa llamada "${input.name}"` })
+    if (isUniqueViolation(e)) companyNameTaken(input.name)
     throw e
   }
 }
@@ -666,29 +686,24 @@ export async function updateCompany(id: string, input: CompanyUpdateInput) {
 /** Sus contactos quedan sin empresa (FK set null); sus notas se borran. */
 export async function deleteCompany(id: string) {
   const [deleted] = await useDb().delete(companies).where(eq(companies.id, id)).returning({ id: companies.id })
-  if (!deleted) notFound('Empresa', id)
+  if (!deleted) notFound('la empresa', id)
 }
 
 // Contactos
 
 export async function createContact(input: ContactInput) {
-  await assertCompanyExists(input.companyId)
-  const [contact] = await useDb().insert(contacts).values(input).returning()
+  const db = useDb()
+  if (input.companyId) await assertExists(db, companies, input.companyId)
+  const [contact] = await db.insert(contacts).values(input).returning()
   return contact!
-}
-
-/** PATCH sin campos: Drizzle fallaría con "No values to set" (500). */
-function assertHasChanges(input: object) {
-  if (Object.values(input).every((v) => v === undefined)) {
-    throw createError({ statusCode: 400, statusMessage: 'No hay campos para actualizar' })
-  }
 }
 
 export async function updateContact(id: string, input: ContactUpdateInput) {
   assertHasChanges(input)
-  await assertCompanyExists(input.companyId)
-  const [contact] = await useDb().update(contacts).set(input).where(eq(contacts.id, id)).returning()
-  if (!contact) notFound('Contacto', id)
+  const db = useDb()
+  if (input.companyId) await assertExists(db, companies, input.companyId)
+  const [contact] = await db.update(contacts).set(input).where(eq(contacts.id, id)).returning()
+  if (!contact) notFound('el contacto', id)
   return contact
 }
 
@@ -697,50 +712,43 @@ export async function updateContact(id: string, input: ContactUpdateInput) {
  * donde era el principal, asciende al siguiente contacto.
  */
 export async function deleteContact(id: string) {
-  return useDb().transaction(async (tx) => {
-    const db = tx as unknown as ReturnType<typeof useDb>
+  return withTx(async (db) => {
     const wasPrimaryIn = await db
       .select({ dealId: dealContacts.dealId })
       .from(dealContacts)
       .where(and(eq(dealContacts.contactId, id), eq(dealContacts.isPrimary, true)))
     const [deleted] = await db.delete(contacts).where(eq(contacts.id, id)).returning({ id: contacts.id })
-    if (!deleted) notFound('Contacto', id)
-    for (const { dealId } of wasPrimaryIn) await promoteOldestContact(db, dealId)
+    if (!deleted) notFound('el contacto', id)
+    await promoteOldestContact(db, wasPrimaryIn.map((row) => row.dealId))
   })
 }
 
 // Contactos de un deal
 
-/** Marca como principal al contacto más antiguo del deal (si queda alguno). */
-async function promoteOldestContact(db: ReturnType<typeof useDb>, dealId: string) {
-  const [next] = await db
-    .select({ contactId: dealContacts.contactId })
+/** En cada deal dado, marca como principal a su contacto más antiguo (si queda alguno), en un solo UPDATE. */
+async function promoteOldestContact(db: Db, dealIds: string[]) {
+  if (dealIds.length === 0) return
+  const oldest = db
+    .selectDistinctOn([dealContacts.dealId], { dealId: dealContacts.dealId, contactId: dealContacts.contactId })
     .from(dealContacts)
-    .where(eq(dealContacts.dealId, dealId))
-    .orderBy(asc(dealContacts.createdAt))
-    .limit(1)
-  if (!next) return
+    .where(inArray(dealContacts.dealId, dealIds))
+    .orderBy(dealContacts.dealId, asc(dealContacts.createdAt))
+    .as('oldest')
   await db
     .update(dealContacts)
     .set({ isPrimary: true })
-    .where(and(eq(dealContacts.dealId, dealId), eq(dealContacts.contactId, next.contactId)))
-}
-
-async function assertDealExists(db: ReturnType<typeof useDb>, id: string) {
-  const [row] = await db.select({ id: deals.id }).from(deals).where(eq(deals.id, id))
-  if (!row) notFound('Deal', id)
+    .from(oldest)
+    .where(and(eq(dealContacts.dealId, oldest.dealId), eq(dealContacts.contactId, oldest.contactId)))
 }
 
 /** Suma un contacto al deal; si es el primero, queda como principal. Si ya participa, no hace nada. */
 export async function addDealContact(dealId: string, contactId: string) {
-  return useDb().transaction(async (tx) => {
-    const db = tx as unknown as ReturnType<typeof useDb>
-    await assertDealExists(db, dealId)
-    await assertContactExists(contactId)
-    const [{ count } = { count: 0 }] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(dealContacts)
-      .where(eq(dealContacts.dealId, dealId))
+  return withTx(async (db) => {
+    const [, , count] = await Promise.all([
+      assertExists(db, deals, dealId),
+      assertExists(db, contacts, contactId),
+      countRows(db, dealContacts, eq(dealContacts.dealId, dealId)),
+    ])
     await db
       .insert(dealContacts)
       .values({ dealId, contactId, isPrimary: count === 0 })
@@ -750,21 +758,19 @@ export async function addDealContact(dealId: string, contactId: string) {
 
 /** Quita un contacto del deal; si era el principal, asciende al más antiguo de los que quedan. */
 export async function removeDealContact(dealId: string, contactId: string) {
-  return useDb().transaction(async (tx) => {
-    const db = tx as unknown as ReturnType<typeof useDb>
+  return withTx(async (db) => {
     const [removed] = await db
       .delete(dealContacts)
       .where(and(eq(dealContacts.dealId, dealId), eq(dealContacts.contactId, contactId)))
       .returning({ isPrimary: dealContacts.isPrimary })
     if (!removed) throw createError({ statusCode: 404, statusMessage: 'El contacto no participa en este deal' })
-    if (removed.isPrimary) await promoteOldestContact(db, dealId)
+    if (removed.isPrimary) await promoteOldestContact(db, [dealId])
   })
 }
 
 /** Deja a este contacto como el principal del deal (y desmarca al anterior). */
 export async function setPrimaryDealContact(dealId: string, contactId: string) {
-  return useDb().transaction(async (tx) => {
-    const db = tx as unknown as ReturnType<typeof useDb>
+  return withTx(async (db) => {
     const [link] = await db
       .select({ isPrimary: dealContacts.isPrimary })
       .from(dealContacts)
@@ -784,24 +790,15 @@ export async function setPrimaryDealContact(dealId: string, contactId: string) {
 /** Edita el deal. Si cambia de etapa, va al final de la nueva y queda en el historial. */
 export async function updateDeal(id: string, input: DealUpdateInput, source: ActivitySource = 'ui') {
   assertHasChanges(input)
-  return useDb().transaction(async (tx) => {
-    const db = tx as unknown as ReturnType<typeof useDb>
-
-    const [current] = await db
-      .select({ deal: deals, stageName: stages.name })
-      .from(deals)
-      .innerJoin(stages, eq(deals.stageId, stages.id))
-      .where(eq(deals.id, id))
-    if (!current) notFound('Deal', id)
-
-    await assertOwnerIsPerson(input.ownerId)
+  return withTx(async (db) => {
+    const [current] = await Promise.all([getDealWithStageName(db, id), assertOwnerIsPerson(db, input.ownerId)])
 
     let position: number | undefined
     let stageChange: string | undefined
     if (input.stageId && input.stageId !== current.deal.stageId) {
       const target = await assertStageExists(db, input.stageId)
       position = await nextPositionInStage(db, target.id)
-      stageChange = `Etapa: ${current.stageName} → ${target.name}`
+      stageChange = stageChangeText(current.stageName, target.name)
     }
 
     const [updated] = await db
@@ -811,13 +808,7 @@ export async function updateDeal(id: string, input: DealUpdateInput, source: Act
       .where(eq(deals.id, id))
       .returning()
 
-    if (stageChange) {
-      await db.insert(activities).values({
-        dealId: id,
-        type: source === 'mcp' ? 'mcp_action' : 'stage_change',
-        content: stageChange,
-      })
-    }
+    if (stageChange) await logActivity(db, id, source, 'stage_change', stageChange)
     return updated!
   })
 }
@@ -825,18 +816,20 @@ export async function updateDeal(id: string, input: DealUpdateInput, source: Act
 /** Borra el deal junto con sus actividades y notas (cascade). */
 export async function deleteDeal(id: string) {
   const [deleted] = await useDb().delete(deals).where(eq(deals.id, id)).returning({ id: deals.id })
-  if (!deleted) notFound('Deal', id)
+  if (!deleted) notFound('el deal', id)
 }
 
 /** Historial del deal, más reciente primero. */
 export async function listActivities(dealId: string) {
-  const [row] = await useDb().select({ id: deals.id }).from(deals).where(eq(deals.id, dealId))
-  if (!row) notFound('Deal', dealId)
-  return useDb()
-    .select({ id: activities.id, type: activities.type, content: activities.content, createdAt: activities.createdAt })
-    .from(activities)
-    .where(eq(activities.dealId, dealId))
-    .orderBy(desc(activities.createdAt))
+  const db = useDb()
+  const [, list] = await Promise.all([
+    assertExists(db, deals, dealId),
+    db.select({ id: activities.id, type: activities.type, content: activities.content, createdAt: activities.createdAt })
+      .from(activities)
+      .where(eq(activities.dealId, dealId))
+      .orderBy(desc(activities.createdAt)),
+  ])
+  return list
 }
 
 // ─── Vistas guardadas ───────────────────────────────────────────────────────
@@ -867,7 +860,7 @@ export async function createView(userId: string, input: ViewCreateInput) {
 export async function updateView(userId: string, id: string, input: ViewUpdateInput) {
   const db = useDb()
   const [current] = await db.select(viewColumns).from(savedViews).where(and(eq(savedViews.id, id), eq(savedViews.userId, userId)))
-  if (!current) notFound('Vista', id)
+  if (!current) notFound('la vista', id)
   if (input.filters) {
     const issues = viewRuleIssues(current.resource as ViewResource, input.filters)
     if (issues.length) throw createError({ statusCode: 400, statusMessage: issues[0]!.message, data: { issues } })
@@ -881,5 +874,5 @@ export async function deleteView(userId: string, id: string) {
     .delete(savedViews)
     .where(and(eq(savedViews.id, id), eq(savedViews.userId, userId)))
     .returning({ id: savedViews.id })
-  if (!deleted) notFound('Vista', id)
+  if (!deleted) notFound('la vista', id)
 }
