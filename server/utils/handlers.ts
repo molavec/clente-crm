@@ -1,10 +1,12 @@
+import type { H3Event } from 'h3'
+
 // Fábricas de handlers para rutas que solo cambian en el recurso.
 
 /** DELETE /api/<recurso>/[id]: borra y responde 204 sin cuerpo. */
-export const defineDeleteHandler = (remove: (id: string) => Promise<unknown>) =>
+export const defineDeleteHandler = (remove: (id: string, event: H3Event) => Promise<unknown>) =>
   defineEventHandler(async (event) => {
     const { id } = routeParamsAs(event, idParamSchema)
-    await remove(id)
+    await remove(id, event)
     setResponseStatus(event, 204)
     return null
   })
@@ -21,7 +23,7 @@ export const defineNoteCreateHandler = (type: NoteTargetType) =>
   defineEventHandler(async (event) => {
     const { id } = routeParamsAs(event, idParamSchema)
     const { content } = await readBodyAs(event, createNoteSchema)
-    const author = await getCurrentUser()
+    const author = await getCurrentUser(event)
     setResponseStatus(event, 201)
     return createNote({ type, id }, content, author.id)
   })

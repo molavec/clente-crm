@@ -1,6 +1,19 @@
-import { eq, sql } from 'drizzle-orm'
+import type { H3Event } from 'h3'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { users } from '../database/schema'
 import { MCP_AGENT } from '../database/system-users'
+
+export type UserRow = typeof users.$inferSelect
+
+declare module 'h3' {
+  interface H3EventContext {
+    /** Usuario de la petición, resuelto una vez por getCurrentUser. */
+    currentUser?: UserRow
+  }
+}
+
+/** ¿Está activo el login? (NUXT_PUBLIC_LOGIN_ENABLED). Sin él, la app es de un solo usuario. */
+export const isAuthEnabled = () => useRuntimeConfig().public.login.enabled === true
 
 async function findUserByEmail(email: string) {
   const [user] = await useDb()
@@ -16,13 +29,38 @@ async function findUserByEmail(email: string) {
   return user
 }
 
+/** Persona activa (no de sistema ni desactivada) por id; null si no existe. */
+async function findActiveUserById(id: string) {
+  const [user] = await useDb()
+    .select()
+    .from(users)
+    .where(and(eq(users.id, id), eq(users.isSystem, false), isNull(users.disabledAt)))
+  return user ?? null
+}
+
 /**
- * Usuario que realiza la acción. Mientras no haya login es el usuario por
- * defecto (DEFAULT_USER_EMAIL). Es el ÚNICO punto a cambiar al agregar
- * autenticación: el resto del código no debe buscar usuarios por su cuenta.
+ * Usuario que realiza la acción. Es el ÚNICO punto que resuelve al usuario de una
+ * petición: el resto del código no debe buscar usuarios por su cuenta.
+ * - Sin login: el usuario por defecto (DEFAULT_USER_EMAIL).
+ * - Con login: el de la sesión, si sigue existiendo y no está desactivado; si no, 401
+ *   (y se borra la sesión, así el cliente vuelve al login).
+ * Se resuelve una vez por petición (event.context.currentUser).
  */
-export function getCurrentUser() {
-  return findUserByEmail(useRuntimeConfig().defaultUserEmail)
+export async function getCurrentUser(event: H3Event) {
+  if (event.context.currentUser) return event.context.currentUser
+  if (!isAuthEnabled()) {
+    event.context.currentUser = await findUserByEmail(useRuntimeConfig().defaultUserEmail)
+    return event.context.currentUser
+  }
+
+  const session = await getUserSession(event)
+  const user = session.user?.id ? await findActiveUserById(session.user.id) : null
+  if (!user) {
+    if (session.user) await clearUserSession(event)
+    throw createError({ statusCode: 401, statusMessage: 'Inicia sesión para continuar.' })
+  }
+  event.context.currentUser = user
+  return user
 }
 
 /** Usuario de sistema con el que firman las acciones de agentes MCP. */

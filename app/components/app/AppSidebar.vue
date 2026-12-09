@@ -18,7 +18,10 @@ const { toggle: toggleTheme } = useTheme()
 const settings = useAppSettings()
 // Panel abierto o cerrado (cookie, para que el SSR ya lo pinte así)
 const panelOpen = useSidebarPanel()
-const { sourceUrl } = useRuntimeConfig().public
+const { sourceUrl, login } = useRuntimeConfig().public
+// Con login activo: usuario de la sesión (menú Cuenta) y salir
+const { user } = useUserSession()
+const auth = useAuth()
 
 // #############
 // Constantes
@@ -40,6 +43,7 @@ const PIPELINE_COLORS = ['primary', 'accent', 'warning', 'info', 'secondary', 'e
 // #############
 const query = ref('')
 const creating = ref(false)
+const userMenuRef = ref<HTMLDetailsElement>()
 
 // #############
 // Carga de datos
@@ -95,6 +99,17 @@ const sectionViews = computed(() => (listSection.value ? viewsOf(listSection.val
 /** Vista aplicada en el listado abierto (?view=<id>; sin ella, la primera). Null fuera del listado. */
 const activeViewId = computed(() =>
   listSection.value && route.path === VIEW_RESOURCE_PATHS[listSection.value] ? findActiveView(sectionViews.value, queryString(route.query.view)).id : null)
+
+// #############
+// Ciclo de vida
+// #############
+// El menú Cuenta (details) se cierra al hacer clic fuera
+const handleOutsideClick = (e: MouseEvent) => {
+  if (userMenuRef.value?.open && !userMenuRef.value.contains(e.target as Node)) userMenuRef.value.open = false
+}
+
+onMounted(() => document.addEventListener('click', handleOutsideClick))
+onBeforeUnmount(() => document.removeEventListener('click', handleOutsideClick))
 
 // #############
 // Event handlers
@@ -195,6 +210,24 @@ const handleNewPipeline = async () => {
             </span>
             <span class="rail-label">Ajustes</span>
           </NuxtLink>
+        </li>
+        <!-- Cuenta (solo con login): nombre, email y salir -->
+        <li v-if="login.enabled && user">
+          <details ref="userMenuRef" class="dropdown dropdown-right dropdown-end user-menu">
+            <summary class="rail-item" :aria-label="`Cuenta de ${user.name}`">
+              <span class="rail-icon-box">
+                <AppAvatar :name="user.name" size="xs" tone="primary" />
+              </span>
+              <span class="rail-label">Cuenta</span>
+            </summary>
+            <div class="dropdown-content user-menu-content bg-base-100 text-base-content">
+              <p class="font-semibold truncate">{{ user.name }}</p>
+              <p class="text-xs opacity-60 truncate">{{ user.email }}</p>
+              <button type="button" class="btn btn-sm btn-ghost justify-start mt-2" @click="auth.logout()">
+                Cerrar sesión
+              </button>
+            </div>
+          </details>
         </li>
       </ul>
     </nav>
@@ -370,6 +403,27 @@ const handleNewPipeline = async () => {
 
 .rail-bottom {
   margin-top: auto;
+}
+
+/* Menú Cuenta: el summary se ve como un ítem más del riel */
+.user-menu summary {
+  list-style: none;
+}
+
+.user-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.user-menu-content {
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 15rem;
+  margin-left: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box);
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.25);
 }
 
 .rail-item {

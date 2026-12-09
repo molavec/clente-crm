@@ -210,6 +210,24 @@ export const viewUpdateSchema = z.object({
   filters: viewFilters.optional(),
 })
 
+// ─── Login ──────────────────────────────────────────────────────────────────
+
+const loginEmail = z.string().trim().toLowerCase().pipe(z.email('Email inválido'))
+
+export const loginSchema = z.object({
+  email: loginEmail,
+  password: z.string().min(1, 'Escribe tu contraseña').max(200),
+})
+
+export const signupSchema = z.object({
+  name: z.string().trim().min(1, 'Escribe tu nombre').max(120),
+  email: loginEmail,
+  password: z.string().min(10, 'La contraseña debe tener al menos 10 caracteres').max(200),
+})
+
+export type LoginInput = z.infer<typeof loginSchema>
+export type SignupInput = z.infer<typeof signupSchema>
+
 export type CreateDealInput = z.infer<typeof createDealSchema>
 
 export type ContactInput = z.infer<typeof contactSchema>

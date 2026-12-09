@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
-  modules: ['@nuxtjs/mcp-toolkit'],
+  modules: ['@nuxtjs/mcp-toolkit', 'nuxt-auth-utils'],
   css: ['~/assets/css/main.css'],
   routeRules: {
     '/': { redirect: '/deals' },
@@ -22,9 +22,21 @@ export default defineNuxtConfig({
     // Se sobrescriben con NUXT_DATABASE_URL / NUXT_MCP_API_KEY en producción
     databaseUrl: process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/nuxtcrm',
     mcpApiKey: process.env.MCP_API_KEY || 'dev-secret-key',
-    // Usuario actual mientras no haya login (ver server/utils/users.ts)
+    // Usuario actual cuando el login está desactivado (ver server/utils/users.ts)
     defaultUserEmail: process.env.DEFAULT_USER_EMAIL || 'demo@nuxtcrm.local',
+    login: {
+      // Quién puede registrarse (o entrar con Google): dominios '@empresa.cl' o emails, separados por coma.
+      // NUXT_LOGIN_ALLOWED_EMAILS. Vacío: nadie se registra solo (los usuarios se crean con el seed).
+      allowedEmails: '',
+    },
+    // Login con Google (nuxt-auth-utils): NUXT_OAUTH_GOOGLE_CLIENT_ID / NUXT_OAUTH_GOOGLE_CLIENT_SECRET
+    oauth: {
+      google: { clientId: '', clientSecret: '' },
+    },
     public: {
+      // Login: NUXT_PUBLIC_LOGIN_ENABLED=true. Sin él, la app es de un solo usuario (DEFAULT_USER_EMAIL).
+      // (`auth` está tomado por nuxt-auth-utils)
+      login: { enabled: false },
       // Enlace "Código fuente" (AGPLv3, sección 13). Si modificas la app y la ofreces a
       // terceros, apunta NUXT_PUBLIC_SOURCE_URL a tu propio repositorio.
       sourceUrl: 'https://github.com/molavec/nuxt-crm',

@@ -126,9 +126,17 @@ export const users = pgTable('users', {
   isSystem: boolean('is_system').default(false).notNull(),
   // Preferencias personales (shared/utils/settings.ts): solo lo que difiere del valor por defecto
   preferences: jsonb('preferences').$type<UserPreferencesPatch>().default(sql`'{}'::jsonb`).notNull(),
+  // Login (solo con NUXT_PUBLIC_LOGIN_ENABLED): hash scrypt de nuxt-auth-utils; null = sin contraseña
+  passwordHash: text('password_hash'),
+  // Cuenta de Google enlazada (claim `sub`): se enlaza por él y no solo por email
+  googleSub: text('google_sub'),
+  // Desactivado: no puede iniciar sesión ni usar sus tokens
+  disabledAt: timestamp('disabled_at'),
+  lastLoginAt: timestamp('last_login_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
   uniqueIndex('users_email_lower_idx').on(sql`lower(${t.email})`),
+  uniqueIndex('users_google_sub_idx').on(t.googleSub),
 ])
 
 /**
@@ -184,4 +192,65 @@ export const appSettings = pgTable('app_settings', {
   updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
 }, (t) => [
   check('app_settings_single_row', sql`${t.id} = 'global'`),
+])
+
+// ─── OAuth para clientes MCP ────────────────────────────────────────────────
+// Tokens, códigos y secretos se guardan solo como hash (sha256): la base no tiene nada usable.
+
+/** Apps y agentes que se registran solos (RFC 7591) para conectarse al MCP. */
+export const oauthClients = pgTable('oauth_clients', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  // Identificador público que usa el cliente (nxc_client_…)
+  clientId: text('client_id').notNull().unique(),
+  // null: cliente público (PKCE sin secreto, token_endpoint_auth_method 'none')
+  clientSecretHash: text('client_secret_hash'),
+  clientName: text('client_name').notNull(),
+  redirectUris: jsonb('redirect_uris').$type<string[]>().notNull(),
+  tokenEndpointAuthMethod: text('token_endpoint_auth_method')
+    .$type<'none' | 'client_secret_post' | 'client_secret_basic'>()
+    .default('none')
+    .notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+})
+
+/** Códigos de autorización: de un solo uso, viven 10 minutos. */
+export const oauthCodes = pgTable('oauth_codes', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  codeHash: text('code_hash').notNull().unique(),
+  clientId: uuid('client_id').notNull().references(() => oauthClients.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  redirectUri: text('redirect_uri').notNull(),
+  // PKCE S256
+  codeChallenge: text('code_challenge').notNull(),
+  scope: text('scope').default('mcp').notNull(),
+  // RFC 8707: recurso pedido (la URL del MCP)
+  resource: text('resource'),
+  expiresAt: timestamp('expires_at').notNull(),
+  usedAt: timestamp('used_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+})
+
+/**
+ * Tokens Bearer del MCP: los emitidos por OAuth (con cliente y refresh token) y las
+ * claves personales creadas en Configuración (sin cliente). Siempre a nombre de un usuario.
+ */
+export const apiTokens = pgTable('api_tokens', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // OAuth: el nombre del cliente; clave personal: el que le dio el usuario
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  // Inicio del token para reconocerlo en la lista (nxc_at_1a2b…)
+  tokenPrefix: text('token_prefix').notNull(),
+  refreshTokenHash: text('refresh_token_hash').unique(),
+  clientId: uuid('client_id').references(() => oauthClients.id, { onDelete: 'cascade' }),
+  scope: text('scope').default('mcp').notNull(),
+  // null: no vence (claves personales)
+  expiresAt: timestamp('expires_at'),
+  refreshExpiresAt: timestamp('refresh_expires_at'),
+  lastUsedAt: timestamp('last_used_at'),
+  revokedAt: timestamp('revoked_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+  index('api_tokens_user_id_idx').on(t.userId),
 ])

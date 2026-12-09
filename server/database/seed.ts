@@ -1,3 +1,6 @@
+import { Hash } from '@adonisjs/hash'
+import { Scrypt } from '@adonisjs/hash/drivers/scrypt'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { DEFAULT_STAGES } from './default-stages'
@@ -18,6 +21,9 @@ const defaultUser = {
   email: process.env.DEFAULT_USER_EMAIL || 'demo@nuxtcrm.local',
   isSystem: false,
 }
+
+// Contraseña del usuario por defecto para el login. Mismo hash (scrypt) que hashPassword de nuxt-auth-utils
+const defaultPassword = process.env.DEFAULT_USER_PASSWORD || ''
 
 const client = postgres(url, { max: 1 })
 const db = drizzle(client)
@@ -42,6 +48,17 @@ try {
       .onConflictDoNothing() // único índice: lower(email)
       .returning({ id: users.id })
     console.log(`Usuario ${user.email}: ${created ? 'creado' : 'ya existe; omitido'}.`)
+  }
+
+  // Solo si aún no tiene una: el seed no cambia contraseñas ya puestas
+  if (defaultPassword) {
+    const passwordHash = await new Hash(new Scrypt({})).make(defaultPassword)
+    const updated = await db
+      .update(users)
+      .set({ passwordHash })
+      .where(and(eq(sql`lower(${users.email})`, defaultUser.email.toLowerCase()), isNull(users.passwordHash)))
+      .returning({ id: users.id })
+    console.log(`Contraseña de ${defaultUser.email}: ${updated.length ? 'definida' : 'ya tenía una; omitido'}.`)
   }
 } finally {
   await client.end()
