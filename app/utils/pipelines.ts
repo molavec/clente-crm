@@ -5,3 +5,7 @@ export const groupStagesByPipeline = <S extends { pipelineId: string }>(pipeline
   pipelines
     .map((p) => ({ id: p.id, name: p.name, stages: stages.filter((s) => s.pipelineId === p.id) }))
     .filter((g) => g.stages.length > 0)
+
+/** Pipeline que se abre sin elegir uno: el de la configuración (si existe) o el primero. */
+export const defaultPipeline = <P extends { id: string }>(pipelines: P[], defaultId: string | null) =>
+  pipelines.find((p) => p.id === defaultId) ?? pipelines[0] ?? null

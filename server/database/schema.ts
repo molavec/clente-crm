@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { pgTable, uuid, text, integer, doublePrecision, timestamp, date, boolean, jsonb, index, uniqueIndex, check, primaryKey } from 'drizzle-orm/pg-core'
 import type { ActivityType, ContactValue, StageOutcome } from '../../shared/types/crm'
 import type { FilterRule, ViewResource } from '../../shared/utils/filters'
+import type { AppSettingsPatch, UserPreferencesPatch } from '../../shared/utils/settings'
 
 /** Embudo de ventas: cada uno tiene sus propias etapas. */
 export const pipelines = pgTable('pipelines', {
@@ -123,6 +124,8 @@ export const users = pgTable('users', {
   email: text('email').notNull(),
   // Usuarios de sistema (p. ej. "Agente MCP"): autores automáticos, no personas
   isSystem: boolean('is_system').default(false).notNull(),
+  // Preferencias personales (shared/utils/settings.ts): solo lo que difiere del valor por defecto
+  preferences: jsonb('preferences').$type<UserPreferencesPatch>().default(sql`'{}'::jsonb`).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
   uniqueIndex('users_email_lower_idx').on(sql`lower(${t.email})`),
@@ -167,4 +170,18 @@ export const savedViews = pgTable('saved_views', {
 }, (t) => [
   check('saved_views_resource_valid', sql`${t.resource} in ('deals', 'contacts', 'companies')`),
   index('saved_views_user_id_idx').on(t.userId),
+])
+
+/**
+ * Configuración general de la organización: una sola fila (id 'global') con todo
+ * el objeto en jsonb. Se guarda solo lo cambiado; al leer se completa con
+ * DEFAULT_APP_SETTINGS (shared/utils/settings.ts).
+ */
+export const appSettings = pgTable('app_settings', {
+  id: text('id').default('global').primaryKey(),
+  data: jsonb('data').$type<AppSettingsPatch>().default(sql`'{}'::jsonb`).notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull().$onUpdate(() => new Date()),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+}, (t) => [
+  check('app_settings_single_row', sql`${t.id} = 'global'`),
 ])

@@ -76,11 +76,12 @@ nuxtcrm/
 │   │   ├── detail/                    # DetailHeader, DetailFigures (encabezado de las fichas)
 │   │   ├── icon/                      # IconStar, IconTrash, IconSettings
 │   │   ├── inline/                    # InlineField, InlineSelect, InlineTags (edición en el lugar)
+│   │   ├── settings/                  # SettingsSection, SettingsField (configuración general)
 │   │   └── NotesPanel.vue
 │   ├── composables/                   # Datos por recurso: useDeals, useContacts, useCompanies,
 │   │                                  # usePipelines, useNotes (+ useToast, useConfirm, useDragScroll)
 │   ├── layouts/default.vue            # Drawer con AppSidebar (riel + panel) + contenido
-│   ├── pages/                         # deals/, contacts/, companies/, pipelines/[id].vue
+│   ├── pages/                         # deals/, contacts/, companies/, pipelines/[id].vue, settings/[group].vue
 │   └── utils/                         # format.ts (dinero, fechas, iniciales), pipelines.ts
 ├── shared/
 │   ├── types/crm.ts                   # Tipos compartidos frontend/servidor
@@ -123,6 +124,7 @@ Cada fase deja algo funcionando y verificable antes de pasar a la siguiente. Est
 | 3 | Interfaz (Kanban + Lista) | Arrastrar una tarjeta persiste tras recargar | ✅ Mover deals persiste (falta una prueba formal del arrastre en navegador) |
 | 4 | Capa MCP | Un cliente MCP crea un lead y busca empresas con token | ✅ `create-lead` probado: el deal aparece en el tablero |
 | — | Iteraciones: Notas, Vistas y CRUD, Contactos y empresas, Deal y varios contactos, Componentes, Pipelines, Sidebar y listados, Probabilidad por etapa, Simplificación | Ver abajo | ✅ |
+| — | Configuración general | Cambiar moneda en `/settings/regional` cambia los montos tras recargar | ✅ Migración `0015_settings` |
 | 5 | Endurecimiento | Auth REST, tests, CI, Dockerfile | ⬜ **Siguiente** |
 | 6 | Iteraciones de producto | Ver Roadmap (sección 6) | 🟡 Parcial: drawer de detalle y recurso `pipeline-stages` hechos |
 
@@ -564,6 +566,49 @@ Retrospectiva antes de la Fase 5 (revisión de reuso, simplificación, eficienci
 
 - `AppDateRangePicker` en el encabezado del tablero, a la izquierda del selector de vista: rangos típicos (hoy, esta semana, últimos 7/30/90 días, este mes, mes pasado, trimestre, año; próximos 30/90 días para el cierre) y **Personalizado**, que abre una columna con el calendario (Cally, estilado por daisyUI) y muestra el rango elegido como texto.
 - Filtra por fecha de creación o de cierre estimado. Vive en la URL (`?range=`, `?from=&to=`, `?date=close`, ver `useDealDateRange`) y se combina con filtros y búsqueda en el tablero, la lista y las cifras. Lógica de rangos en `shared/utils/date-ranges.ts`.
+
+---
+
+### Iteración: Configuración general ✅
+
+Ítem **Configuración** en el riel del sidebar, debajo de Tema, con su panel (grupos) y una página por grupo (`/settings/<grupo>`). Se guarda como objetos JSON (`jsonb`): uno global y uno por usuario. Todas las opciones aparecen en la UI; las aún no implementadas se muestran deshabilitadas con badge "Próximamente".
+
+#### Datos (jsonb, un objeto completo por fila)
+- Tabla nueva `app_settings`: `id text pk default 'global'` (una fila), `data jsonb $type<AppSettings>() default '{}'`, `updatedAt`, `updatedBy → users`.
+- Columna nueva `users.preferences jsonb $type<UserPreferences>() default '{}'`.
+- Tipos y valores por defecto con **zod** en `shared/utils/settings.ts` (`appSettingsSchema`, `userPreferencesSchema`, `DEFAULT_APP_SETTINGS`, `DEFAULT_USER_PREFERENCES`). Al leer: `schema.parse({ ...defaults, ...stored })` — así añadir una opción no requiere migración. Al escribir: `PATCH` con merge profundo por grupo.
+- Migración con `db:generate` + `db:migrate`; el seed inserta la fila `global`.
+
+#### Esquema de opciones (✅ = tiene efecto en esta iteración · 🔜 = visible y deshabilitada)
+**Global (`app_settings.data`)**
+- `organization`: `name` ✅ (marca del sidebar), `logoUrl` 🔜, `timezone` 🔜
+- `regional`: `currency` ✅ (CLP/USD/EUR…, usada por `formatMoney`), `locale` ✅ (`es-CL`, `en-US`…, formato de números/fechas), `dateFormat` 🔜, `weekStart` ✅ (lunes/domingo, `AppDateRangePicker`), `language` 🔜 (es/en, i18n futuro)
+- `deals`: `defaultPipelineId` ✅, `defaultStages` ✅ (nombre + probabilidad, usadas al crear pipeline), `defaultDateRange` ✅ (período inicial del tablero), `staleAfterDays` 🔜 (marcar deal estancado), `requireCloseDate` 🔜, `lostReasons` 🔜
+- `contacts`: `requiredFields` 🔜, `duplicateCheck` 🔜 (email/teléfono)
+- `mcp`: `enabled` 🔜, `agentName` 🔜, `allowedTools` 🔜
+- `notifications`: `email` 🔜, `digest` 🔜 (diario/semanal)
+
+**Por usuario (`users.preferences`)**
+- `appearance`: `theme` ✅ (claro/oscuro/sistema; reemplaza a la cookie `theme`: el plugin `settings.ts` carga las preferencias en SSR y pone `data-theme`), `density` 🔜 (cómoda/compacta), `panelOpenByDefault` ✅ (valor inicial de la cookie `sidebar-panel`, ver `useSidebarPanel`)
+- `language` 🔜, `timezone` 🔜 (sobrescriben los globales)
+- `deals`: `defaultView` 🔜 (kanban/lista), `cardFields` 🔜
+
+#### Backend
+- `server/utils/settings.service.ts`: `getAppSettings`, `updateAppSettings(patch, user)`, `getUserPreferences(user)`, `updateUserPreferences(patch, user)`; usuario solo vía `getCurrentUser()`.
+- Rutas: `GET/PATCH /api/settings`, `GET/PATCH /api/me/preferences` (`/api/me` pasa a `server/api/me/index.get.ts`), validadas con `readBodyAs` (esquema parcial).
+- MCP: resource `settings` de solo lectura (moneda/locale para que el agente formatee montos) 🔜 tools de escritura.
+
+#### Frontend
+- Riel: ítem **Ajustes** (`IconSettings`; la etiqueta corta cabe en el riel, el panel se titula "Configuración") en `rail-bottom`, debajo de Tema; enlaza a `/settings/organization`. `SectionId` suma `'settings'` y el panel lista los grupos (Organización, Regional, Apariencia, Deals, Contactos, MCP, Notificaciones) con `NuxtLink`.
+- Páginas: `app/pages/settings/[group].vue` que monta `SettingsForm` del grupo; componentes en `app/components/settings/` (`SettingsSection`, `SettingsField` con badge "Próximamente" y `disabled` para 🔜).
+- Composables (`useSettings.ts`): `useSettingsLoad` / `usePreferencesLoad` (solo el plugin `app/plugins/settings.ts`), `useAppSettings` / `useUserPreferences` (lectura desde la caché con `useNuxtData`) y `useSettings()` (`update`, `updatePreferences`: la respuesta del PATCH reemplaza la caché). `/settings` redirige a `/settings/organization`.
+- Consumir: `app/utils/format.ts` crea los `Intl.*Format` según `regional` (memorizados por locale+moneda, en un `shallowRef` para que las plantillas se repinten; `configureFormats` lo llama el plugin); `resolveDateRange` recibe `weekStart`; marca del sidebar; `useTheme` lee/escribe `preferences.appearance.theme`; creación de pipeline usa `defaultStages`; `useDealDateRange` usa `defaultDateRange`.
+
+#### Verificación
+- `pnpm db:generate && pnpm db:migrate`, `pnpm dev`: cambiar moneda a USD → montos del tablero, lista y sidebar cambian; cambiar nombre → marca del sidebar; recargar mantiene valores.
+- Opciones 🔜 se ven deshabilitadas con badge.
+- `PATCH` con valor inválido devuelve el mensaje legible de zod.
+- Borrar una clave del jsonb a mano → la app usa el default.
 
 ---
 

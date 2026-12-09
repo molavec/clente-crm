@@ -3,6 +3,7 @@
 // Composables
 // #############
 const route = useRoute()
+const settings = useAppSettings()
 
 // #############
 // Estado reactivo
@@ -26,7 +27,7 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
         <label for="app-drawer" class="btn btn-square btn-ghost" aria-label="Abrir menú">
           <IconMenu class="icon" />
         </label>
-        <span class="font-semibold ml-2">Nuxt <span class="text-primary">CRM</span></span>
+        <span class="font-semibold ml-2">{{ settings.organization.name }}</span>
       </header>
 
       <main class="content">

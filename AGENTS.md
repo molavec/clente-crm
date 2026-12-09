@@ -23,8 +23,9 @@ server/               # Backend Nitro
   mcp/                # Middleware, tools y resources MCP
 ```
 
-- Componentes agrupados por prefijo en `app/components/<grupo>/` (`app/`, `company/`, `contact/`, `deal/`, `detail/`, `icon/`, `inline/`). Nuxt quita el prefijo repetido: `deal/DealCard.vue` → `<DealCard>`. Un componente nuevo va en la carpeta de su prefijo (y el nombre del archivo lleva ese prefijo).
+- Componentes agrupados por prefijo en `app/components/<grupo>/` (`app/`, `company/`, `contact/`, `deal/`, `detail/`, `icon/`, `inline/`, `settings/`). Nuxt quita el prefijo repetido: `deal/DealCard.vue` → `<DealCard>`. Un componente nuevo va en la carpeta de su prefijo (y el nombre del archivo lleva ese prefijo).
 - Composables de datos en `app/composables/`: por recurso, uno de carga (`useDeal(id)`, `useBoard(pipelineId)`, `usePipelineList()`, `useContactList()`…) y uno de acciones (`useDeals()`, `useContacts()`, `useCompanies()`, `usePipelines()`, `useNotes()`).
+- Configuración general (`shared/utils/settings.ts`): jsonb global (`app_settings`) y por usuario (`users.preferences`). Se leen con `useAppSettings()` / `useUserPreferences()` y en el servidor con `getAppSettings()`. Una opción nueva se agrega al esquema y a los valores por defecto, sin migración.
 - La lógica de negocio vive en `server/utils/crm.service.ts` y la comparten la API REST y las herramientas MCP. No dupliques lógica en los handlers.
 - Aprovecha los auto-imports de Nuxt y Nitro (`ref`, `computed`, `useFetch`, `defineEventHandler`, utilidades de `server/utils/`, etc.).
 

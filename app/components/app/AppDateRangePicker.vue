@@ -6,6 +6,11 @@
  */
 
 // #############
+// Composables
+// #############
+const settings = useAppSettings()
+
+// #############
 // Props & emits
 // #############
 const props = withDefaults(defineProps<{
@@ -32,7 +37,7 @@ const tentativeFrom = ref<string | null>(null)
 // #############
 const presets = computed(() => DATE_RANGE_PRESETS.filter((p) => props.future || !('future' in p)))
 
-const bounds = computed(() => resolveDateRange(range.value))
+const bounds = computed(() => resolveDateRange(range.value, new Date(), settings.value.regional.weekStart))
 
 /** Texto del botón: el nombre del rango, o las fechas si es personalizado. */
 const label = computed(() => {
@@ -157,7 +162,8 @@ const handleCalendarChange = (e: Event) => {
           <calendar-range
             class="cally"
             :value="calendarValue"
-            locale="es-CL"
+            :locale="settings.regional.locale"
+            :first-day-of-week="settings.regional.weekStart === 'monday' ? 1 : 0"
             @rangestart="handleRangeStart"
             @change="handleCalendarChange"
           >

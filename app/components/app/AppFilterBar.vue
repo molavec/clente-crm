@@ -68,7 +68,7 @@ const describe = (rule: FilterRule) => {
     const option = optionsOf(field).find((o) => o.value === rule.value)
     return `${field.label} ${op} ${option?.label ?? rule.value}`
   }
-  if (kind === 'number') return `${field.label} ${op} ${Number(rule.value).toLocaleString('es-CL')}`
+  if (kind === 'number') return `${field.label} ${op} ${formatNumber(Number(rule.value))}`
   return `${field.label} ${op} "${rule.value}"`
 }
 

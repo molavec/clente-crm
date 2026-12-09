@@ -1,6 +1,5 @@
 import { and, eq, asc, desc, ilike, or, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { DEFAULT_STAGES } from '../database/default-stages'
 import { pipelines, stages, companies, contacts, deals, dealContacts, activities, notes, users, savedViews } from '../database/schema'
 
 const POSITION_GAP = 1000
@@ -193,6 +192,7 @@ export async function getPipeline(id: string) {
 
 /** Crea un pipeline al final, con las etapas por defecto. Sin nombre: "Nuevo pipeline" (numerado si se repite). */
 export async function createPipeline(name?: string) {
+  const newStages = await getNewPipelineStages()
   const id = await withTx(async (db) => {
     const existing = await db.select({ name: pipelines.name, order: pipelines.order }).from(pipelines)
     const taken = new Set(existing.map((p) => p.name.toLowerCase()))
@@ -201,7 +201,7 @@ export async function createPipeline(name?: string) {
     const order = Math.max(0, ...existing.map((p) => p.order)) + 1
 
     const [pipeline] = await db.insert(pipelines).values({ name: finalName, order }).returning({ id: pipelines.id })
-    await db.insert(stages).values(DEFAULT_STAGES.map((stage) => ({ ...stage, pipelineId: pipeline!.id })))
+    await db.insert(stages).values(newStages.map((stage) => ({ ...stage, pipelineId: pipeline!.id })))
     return pipeline!.id
   })
   return getPipeline(id)

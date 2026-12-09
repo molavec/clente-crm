@@ -5,6 +5,10 @@
 export const useDealDateRange = () => {
   const route = useRoute()
   const router = useRouter()
+  const settings = useAppSettings()
+
+  /** Período sin ?range en la URL: el de la configuración (deals.defaultDateRange). */
+  const defaultPreset = computed(() => settings.value.deals.defaultDateRange)
 
   /** Cambia solo las claves dadas de la URL (undefined las quita); replace: no ensucia el historial. */
   const replaceQuery = (changes: Record<string, string | undefined>) => {
@@ -18,17 +22,18 @@ export const useDealDateRange = () => {
 
   const range = computed<DateRangeValue>({
     get: (): DateRangeValue => {
-      const preset = queryString(route.query.range)
-      if (!isDateRangePreset(preset)) return { preset: 'all' }
+      const preset = queryString(route.query.range) ?? defaultPreset.value
+      if (!isDateRangePreset(preset)) return { preset: defaultPreset.value }
       if (preset !== 'custom') return { preset }
       const from = queryString(route.query.from)
       const to = queryString(route.query.to)
-      return isDay(from) && isDay(to) ? { preset, from, to } : { preset: 'all' }
+      return isDay(from) && isDay(to) ? { preset, from, to } : { preset: defaultPreset.value }
     },
     set: (value) => {
       const custom = value.preset === 'custom'
       replaceQuery({
-        range: value.preset === 'all' ? undefined : value.preset,
+        // El período por defecto no va en la URL; los demás (incluido "Todo") sí
+        range: value.preset === defaultPreset.value ? undefined : value.preset,
         from: custom ? value.from : undefined,
         to: custom ? value.to : undefined,
       })
@@ -48,7 +53,7 @@ export const useDealDateRange = () => {
   })
 
   /** Desde y hasta del período (null: no filtra). */
-  const bounds = computed(() => resolveDateRange(range.value))
+  const bounds = computed(() => resolveDateRange(range.value, new Date(), settings.value.regional.weekStart))
 
   /** ¿El deal cae en el período? undefined si no hay período elegido. */
   const matches = computed(() => {

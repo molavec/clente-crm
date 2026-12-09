@@ -6,6 +6,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const deals = useDeals()
+const settings = useAppSettings()
 
 // #############
 // Estado reactivo
@@ -21,10 +22,10 @@ const headerCollapsed = useCookie<boolean>('board-header-collapsed', { default: 
 const { data: pipelines } = await usePipelineList()
 
 // Excepción al orden: este computed va antes de useBoard, que lo necesita para su URL.
-// Pipeline del tablero: el de ?pipeline=<id> o, sin él, el primero
+// Pipeline del tablero: el de ?pipeline=<id> o, sin él, el por defecto de la configuración
 const pipeline = computed(() => {
   const id = queryString(route.query.pipeline)
-  return pipelines.value.find((p) => p.id === id) ?? (id ? null : pipelines.value[0] ?? null)
+  return pipelines.value.find((p) => p.id === id) ?? (id ? null : defaultPipeline(pipelines.value, settings.value.deals.defaultPipelineId))
 })
 
 // useBoard usa deep: true porque el drag & drop modifica stage.deals por dentro

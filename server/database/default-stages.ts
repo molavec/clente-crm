@@ -1,4 +1,5 @@
-// Etapas con las que nace cada pipeline (el seed y "Nuevo pipeline" las usan).
+// Etapas del pipeline sembrado por el seed. "Nuevo pipeline" usa las de la configuración
+// general (deals.defaultStages, ver getNewPipelineStages) con Ganado y Perdido al final.
 // Las de cierre (outcome) van al final: los botones Ganado/Perdido mueven a ellas.
 // El color no se guarda: sale de outcome (ver stageBadgeClass en shared/utils/deal-options.ts).
 export const DEFAULT_STAGES = [

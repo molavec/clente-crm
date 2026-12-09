@@ -50,7 +50,7 @@ export const dayOf = (date: Date) =>
 export const toLocalDay = (iso: string) => (DAY_RE.test(iso) ? iso : dayOf(new Date(iso)))
 
 /** Desde y hasta (inclusive) del período; null si no limita (todo el período o personalizado incompleto). */
-export const resolveDateRange = (range: DateRangeValue, today = new Date()): { from: string, to: string } | null => {
+export const resolveDateRange = (range: DateRangeValue, today = new Date(), weekStart: 'monday' | 'sunday' = 'monday'): { from: string, to: string } | null => {
   const y = today.getFullYear()
   const m = today.getMonth()
   const d = today.getDate()
@@ -61,9 +61,9 @@ export const resolveDateRange = (range: DateRangeValue, today = new Date()): { f
     case 'all': return null
     case 'today': return { from: todayKey, to: todayKey }
     case 'this_week': {
-      // La semana empieza el lunes
-      const sinceMonday = (today.getDay() + 6) % 7
-      return { from: at(y, m, d - sinceMonday), to: at(y, m, d - sinceMonday + 6) }
+      // La semana empieza el lunes o el domingo (configuración regional)
+      const sinceStart = weekStart === 'monday' ? (today.getDay() + 6) % 7 : today.getDay()
+      return { from: at(y, m, d - sinceStart), to: at(y, m, d - sinceStart + 6) }
     }
     case 'last_7': return { from: at(y, m, d - 6), to: todayKey }
     case 'last_30': return { from: at(y, m, d - 29), to: todayKey }

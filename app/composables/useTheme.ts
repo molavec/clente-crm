@@ -1,22 +1,22 @@
-// Tema daisyUI (claro/oscuro) elegido a mano. Sin elección se sigue la preferencia del
-// sistema (crm-dark tiene --prefersdark). Va en cookie para que el SSR ya pinte el tema.
+// Tema claro/oscuro: es una preferencia del usuario (appearance.theme). El plugin
+// settings.ts lo aplica en <html data-theme>; sin elección se sigue el del sistema.
 
-type ThemeName = 'crm-light' | 'crm-dark'
-
-/**
- * Tema elegido (null = el del sistema) y alternancia entre claro y oscuro.
- * Aplica el tema en <html data-theme>: usarlo en un solo lugar (el sidebar del layout).
- */
+/** Alterna entre claro y oscuro y lo guarda en las preferencias. */
 export const useTheme = () => {
-  const theme = useCookie<ThemeName | null>('theme', { default: () => null, maxAge: 60 * 60 * 24 * 365 })
+  const preferences = useUserPreferences()
+  const { updatePreferences } = useSettings()
+  const toast = useToast()
 
-  useHead({ htmlAttrs: { 'data-theme': () => theme.value ?? undefined } })
-
-  const toggle = () => {
+  const toggle = async () => {
+    const mode = preferences.value.appearance.theme
     // Sin elección previa, el tema visible es el del sistema
-    const current = theme.value ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'crm-dark' : 'crm-light')
-    theme.value = current === 'crm-dark' ? 'crm-light' : 'crm-dark'
+    const current = mode === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : mode
+    try {
+      await updatePreferences({ appearance: { theme: current === 'dark' ? 'light' : 'dark' } })
+    } catch (e) {
+      toast.error(getErrorMessage(e, 'No se pudo cambiar el tema'))
+    }
   }
 
-  return { theme, toggle }
+  return { toggle }
 }

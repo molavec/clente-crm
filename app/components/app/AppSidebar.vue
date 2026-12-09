@@ -15,18 +15,22 @@ const viewsApi = useViews()
 const { openViewDialog } = useViewDialog()
 const { confirm } = useConfirm()
 const { toggle: toggleTheme } = useTheme()
+const settings = useAppSettings()
+// Panel abierto o cerrado (cookie, para que el SSR ya lo pinte así)
+const panelOpen = useSidebarPanel()
 const { sourceUrl } = useRuntimeConfig().public
 
 // #############
 // Constantes
 // #############
-type SectionId = 'deals' | 'contacts' | 'companies'
+type ListSectionId = 'deals' | 'contacts' | 'companies'
+type SectionId = ListSectionId | 'settings'
 
 const SECTIONS = [
   { id: 'deals', label: 'Deals', to: '/deals', icon: IconDeals },
   { id: 'contacts', label: 'Contactos', to: '/contacts', icon: IconContacts },
   { id: 'companies', label: 'Empresas', to: '/companies', icon: IconCompanies },
-] satisfies { id: SectionId, label: string, to: string, icon: Component }[]
+] satisfies { id: ListSectionId, label: string, to: string, icon: Component }[]
 
 /** Color de cada pipeline según su posición (los pipelines no guardan color). */
 const PIPELINE_COLORS = ['primary', 'accent', 'warning', 'info', 'secondary', 'error']
@@ -34,8 +38,6 @@ const PIPELINE_COLORS = ['primary', 'accent', 'warning', 'info', 'secondary', 'e
 // #############
 // Estado reactivo
 // #############
-// En cookie para que el SSR ya lo pinte abierto o cerrado
-const panelOpen = useCookie<boolean>('sidebar-panel', { default: () => true, maxAge: 60 * 60 * 24 * 365 })
 const query = ref('')
 const creating = ref(false)
 
@@ -52,15 +54,27 @@ const { data: savedViews } = await useViewList()
 // la configuración de un pipeline pertenece a Deals
 const section = computed<SectionId>(() => {
   const first = route.path.split('/')[1] ?? ''
-  return first === 'contacts' || first === 'companies' ? first : 'deals'
+  return first === 'contacts' || first === 'companies' || first === 'settings' ? first : 'deals'
 })
 
-const currentSection = computed(() => SECTIONS.find((s) => s.id === section.value)!)
+/** Sección de listado (con vistas); null en Configuración. */
+const listSection = computed(() => (section.value === 'settings' ? null : section.value))
+
+const sectionLabel = computed(() => SECTIONS.find((s) => s.id === section.value)?.label ?? 'Configuración')
+
+/** Grupo de configuración abierto (/settings/<grupo>). */
+const activeSettingsGroup = computed(() => (section.value === 'settings' ? String(route.params.group ?? '') : null))
+
+/** Nombre de la organización: la última palabra va destacada ("Nuxt CRM" → Nuxt + CRM). */
+const brand = computed(() => {
+  const words = settings.value.organization.name.split(/\s+/)
+  return words.length > 1 ? { start: `${words.slice(0, -1).join(' ')} `, end: words.at(-1)! } : { start: '', end: words[0]! }
+})
 
 /** Pipeline abierto: el del tablero (?pipeline=<id> o, sin él, el primero) o el de /pipelines/<id>. */
 const activePipelineId = computed(() => {
   if (route.path === '/deals') {
-    return queryString(route.query.pipeline) ?? pipelines.value[0]?.id ?? null
+    return queryString(route.query.pipeline) ?? defaultPipeline(pipelines.value, settings.value.deals.defaultPipelineId)?.id ?? null
   }
   if (route.path.startsWith('/pipelines/')) return String(route.params.id ?? '')
   return null
@@ -76,17 +90,18 @@ const filteredPipelines = computed(() => {
 const maxOpenValue = computed(() => Math.max(1, ...pipelines.value.map((p) => p.openValue)))
 
 /** Vistas de la sección: las por defecto primero (no editables) y luego las propias. */
-const sectionViews = computed(() => viewsOf(section.value, savedViews.value))
+const sectionViews = computed(() => (listSection.value ? viewsOf(listSection.value, savedViews.value) : []))
 
 /** Vista aplicada en el listado abierto (?view=<id>; sin ella, la primera). Null fuera del listado. */
 const activeViewId = computed(() =>
-  route.path === VIEW_RESOURCE_PATHS[section.value] ? findActiveView(sectionViews.value, queryString(route.query.view)).id : null)
+  listSection.value && route.path === VIEW_RESOURCE_PATHS[listSection.value] ? findActiveView(sectionViews.value, queryString(route.query.view)).id : null)
 
 // #############
 // Event handlers
 // #############
 const handleNewView = () => {
-  openViewDialog({ resource: section.value, pipelineId: activePipelineId.value })
+  if (!listSection.value) return
+  openViewDialog({ resource: listSection.value, pipelineId: activePipelineId.value })
 }
 
 const handleEditView = (view: ListView) => {
@@ -126,7 +141,7 @@ const handleNewPipeline = async () => {
   <div class="sidebar">
     <!-- Riel: secciones -->
     <nav class="rail" aria-label="Secciones">
-      <NuxtLink to="/deals" class="logo" aria-label="Nuxt CRM">N</NuxtLink>
+      <NuxtLink to="/deals" class="logo" :aria-label="settings.organization.name">{{ initials(settings.organization.name).slice(0, 1) }}</NuxtLink>
 
       <ul class="rail-list">
         <li v-for="s in SECTIONS" :key="s.id">
@@ -168,6 +183,19 @@ const handleNewPipeline = async () => {
             <span class="rail-label">Tema</span>
           </button>
         </li>
+        <li>
+          <NuxtLink
+            to="/settings/organization"
+            class="rail-item"
+            :class="{ 'is-active': section === 'settings' }"
+            :aria-current="section === 'settings' ? 'page' : undefined"
+          >
+            <span class="rail-icon-box">
+              <IconSettings class="icon" />
+            </span>
+            <span class="rail-label">Ajustes</span>
+          </NuxtLink>
+        </li>
       </ul>
     </nav>
 
@@ -175,13 +203,13 @@ const handleNewPipeline = async () => {
     <aside class="panel bg-base-100" :class="{ 'is-closed': !panelOpen }">
       <div class="panel-inner">
         <header class="panel-head">
-          <NuxtLink to="/deals" class="brand">Nuxt <span class="text-primary">CRM</span></NuxtLink>
+          <NuxtLink to="/deals" class="brand">{{ brand.start }}<span class="text-primary">{{ brand.end }}</span></NuxtLink>
           <button type="button" class="btn btn-ghost btn-square btn-xs panel-hide" aria-label="Ocultar panel" @click="panelOpen = false">
             <IconChevronLeft class="icon icon-sm" />
           </button>
         </header>
 
-        <h2 class="section-title">{{ currentSection.label }}</h2>
+        <h2 class="section-title">{{ sectionLabel }}</h2>
 
         <template v-if="section === 'deals'">
           <label v-if="pipelines.length > 4" class="input input-sm w-full">
@@ -231,8 +259,25 @@ const handleNewPipeline = async () => {
 
         </template>
 
+        <!-- Configuración: grupos de opciones -->
+        <section v-if="section === 'settings'">
+          <ul class="views">
+            <li v-for="group in SETTINGS_GROUPS" :key="group.id" class="view-item">
+              <NuxtLink
+                :to="`/settings/${group.id}`"
+                class="view-link"
+                :class="{ 'is-active': activeSettingsGroup === group.id }"
+                :aria-current="activeSettingsGroup === group.id ? 'page' : undefined"
+              >
+                <span class="view-name">{{ group.label }}</span>
+                <span v-if="group.scope === 'user'" class="badge badge-ghost badge-xs">Personal</span>
+              </NuxtLink>
+            </li>
+          </ul>
+        </section>
+
         <!-- Vistas: filtros guardados del listado -->
-        <section>
+        <section v-else>
           <div class="group-head">
             <h3>Vistas</h3>
             <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label="Nueva vista" title="Nueva vista" @click="handleNewView">

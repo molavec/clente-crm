@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { DEFAULT_STAGES } from './default-stages'
-import { pipelines, stages, users } from './schema'
+import { appSettings, pipelines, stages, users } from './schema'
 import { MCP_AGENT } from './system-users'
 
 // Script independiente de Nuxt: crea y cierra su propia conexión.
@@ -31,6 +31,9 @@ try {
     await db.insert(stages).values(DEFAULT_STAGES.map((s) => ({ ...s, pipelineId: pipeline!.id })))
     console.log(`Pipeline principal: creado con ${DEFAULT_STAGES.length} etapas.`)
   }
+
+  // Configuración general: fila única; vacía = todos los valores por defecto
+  await db.insert(appSettings).values({ id: 'global' }).onConflictDoNothing()
 
   for (const user of [defaultUser, MCP_AGENT]) {
     const [created] = await db
