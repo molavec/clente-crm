@@ -8,3 +8,16 @@ export interface AuthOptions {
   signup: boolean
 }
 
+/** Conexión de un cliente MCP: autorizada por OAuth o clave API personal. */
+export interface ApiConnection {
+  id: string
+  /** OAuth: nombre de la aplicación; clave: el que le dio el usuario. */
+  name: string
+  kind: 'oauth' | 'key'
+  /** Inicio del token para reconocerlo ("nxc_key_1a2b"). */
+  tokenPrefix: string
+  createdAt: string
+  lastUsedAt: string | null
+  /** Hasta cuándo vale (OAuth: mientras se pueda renovar); null = no vence. */
+  expiresAt: string | null
+}

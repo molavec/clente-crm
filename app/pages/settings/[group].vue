@@ -110,6 +110,9 @@ const handleAddLostReason = () => {
       <p class="opacity-70">{{ group.description }}</p>
     </header>
 
+    <!-- Conexiones: fuera del formulario (cada acción se guarda al instante, sin "Guardar") -->
+    <SettingsConnections v-if="groupId === 'mcp'" />
+
     <form class="settings-form" @submit.prevent="handleSave">
       <!-- Organización -->
       <template v-if="groupId === 'organization'">
@@ -315,7 +318,7 @@ const handleAddLostReason = () => {
 
       <!-- MCP -->
       <template v-else-if="groupId === 'mcp'">
-        <SettingsSection title="Acceso de agentes IA" description="Los agentes se conectan al servidor MCP con el token MCP_AUTH_TOKEN.">
+        <SettingsSection title="Acceso de agentes IA" description="Opciones generales de los agentes; las conexiones de cada persona están arriba.">
           <SettingsField label="Servidor MCP" soon>
             <label class="label">
               <input v-model="app.mcp.enabled" type="checkbox" class="toggle toggle-sm">

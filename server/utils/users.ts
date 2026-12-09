@@ -9,6 +9,8 @@ declare module 'h3' {
   interface H3EventContext {
     /** Usuario de la petición, resuelto una vez por getCurrentUser. */
     currentUser?: UserRow
+    /** Dueño del token Bearer de /mcp (OAuth o clave personal); lo pone server/mcp/index.ts. */
+    mcpUser?: UserRow
   }
 }
 
@@ -63,7 +65,16 @@ export async function getCurrentUser(event: H3Event) {
   return user
 }
 
-/** Usuario de sistema con el que firman las acciones de agentes MCP. */
+/** Usuario de sistema con el que firman las acciones de agentes MCP sin dueño (clave fija MCP_API_KEY). */
 export function getMcpAgentUser() {
   return findUserByEmail(MCP_AGENT.email)
+}
+
+/**
+ * Quién actúa en una herramienta MCP: la persona dueña del token (autorizado por OAuth o
+ * clave personal) o, con la clave fija MCP_API_KEY, el usuario de sistema "Agente MCP".
+ * Lee el evento con useEvent() (nitro.experimental.asyncContext).
+ */
+export async function getMcpUser() {
+  return useEvent().context.mcpUser ?? getMcpAgentUser()
 }

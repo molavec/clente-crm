@@ -1,7 +1,8 @@
 // Con login activo, toda la API pide sesión (getCurrentUser responde 401 sin ella).
-// Queda fuera el login mismo (y las rutas de sesión de nuxt-auth-utils).
+// Quedan fuera el login mismo y los endpoints OAuth que usan los clientes MCP sin cookie.
+// /mcp no pasa por aquí: valida su Bearer en server/mcp/index.ts.
 
-const PUBLIC_API = ['/api/auth/', '/api/_auth/']
+const PUBLIC_API = ['/api/auth/', '/api/_auth/', '/api/oauth/register', '/api/oauth/token']
 
 export default defineEventHandler(async (event) => {
   if (!isAuthEnabled()) return

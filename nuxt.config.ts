@@ -12,6 +12,17 @@ export default defineNuxtConfig({
   vite: {
     plugins: [tailwindcss()],
   },
+  nitro: {
+    // useEvent() en las herramientas MCP: leen quién autorizó el token (getMcpUser)
+    experimental: { asyncContext: true },
+  },
+  hooks: {
+    // El toolkit responde 404 ("OAuth no configurado") en /.well-known/oauth-* y openid-configuration.
+    // Se quitan: los metadatos reales están en server/routes/.well-known (login activo).
+    'nitro:config'(config) {
+      config.handlers = config.handlers?.filter((h) => !(h?.route?.includes('/.well-known/') && String(h.handler).includes('oauth-metadata')))
+    },
+  },
   vue: {
     compilerOptions: {
       // Web components del calendario Cally (app/plugins/cally.client.ts)

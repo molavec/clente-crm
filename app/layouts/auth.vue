@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Pantallas sin sesión (login y registro): una tarjeta centrada, sin sidebar. */
+/** Pantallas sin sesión (login, registro, consentimiento OAuth): una tarjeta centrada, sin sidebar. */
 
 // #############
 // Composables

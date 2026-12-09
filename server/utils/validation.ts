@@ -228,6 +228,54 @@ export const signupSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>
 export type SignupInput = z.infer<typeof signupSchema>
 
+// ─── OAuth para clientes MCP ────────────────────────────────────────────────
+// Nombres de campo de OAuth (snake_case): así los envían los clientes.
+
+const authMethod = z.enum(['none', 'client_secret_post', 'client_secret_basic'])
+
+/** Registro dinámico (RFC 7591); los campos que no se usan se ignoran. */
+export const oauthRegisterSchema = z.object({
+  client_name: z.string().trim().max(200).optional(),
+  redirect_uris: z.array(z.string().refine((uri) => isValidRedirectUri(uri), 'URI de vuelta no permitida')).min(1).max(10),
+  token_endpoint_auth_method: authMethod.optional(),
+})
+
+export const oauthAuthorizeQuerySchema = z.object({
+  response_type: z.literal('code', 'Solo se admite response_type=code'),
+  client_id: z.string().min(1).max(200),
+  redirect_uri: z.string().min(1).max(2048),
+  code_challenge: z.string().min(43).max(128),
+  code_challenge_method: z.literal('S256', 'Solo se admite PKCE con S256'),
+  state: z.string().max(2000).optional(),
+  scope: z.string().max(200).optional(),
+  resource: z.string().max(2048).optional(),
+})
+
+export const oauthDecisionSchema = oauthAuthorizeQuerySchema.extend({
+  decision: z.enum(['approve', 'deny']),
+})
+
+/** Cuerpo del endpoint de tokens (los campos que pide cada grant se revisan en el servicio). */
+export const oauthTokenSchema = z.object({
+  grant_type: z.string().min(1),
+  code: z.string().optional(),
+  redirect_uri: z.string().optional(),
+  code_verifier: z.string().optional(),
+  refresh_token: z.string().optional(),
+  client_id: z.string().optional(),
+  client_secret: z.string().optional(),
+  resource: z.string().optional(),
+})
+
+export const apiKeyCreateSchema = z.object({
+  name: z.string().trim().min(1, 'Ponle un nombre a la clave').max(120),
+})
+
+export type OAuthRegisterInput = z.infer<typeof oauthRegisterSchema>
+export type OAuthAuthorizeQuery = z.infer<typeof oauthAuthorizeQuerySchema>
+export type OAuthDecisionInput = z.infer<typeof oauthDecisionSchema>
+export type OAuthTokenInput = z.infer<typeof oauthTokenSchema>
+
 export type CreateDealInput = z.infer<typeof createDealSchema>
 
 export type ContactInput = z.infer<typeof contactSchema>

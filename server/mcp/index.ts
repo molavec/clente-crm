@@ -1,24 +1,43 @@
-import { timingSafeEqual } from 'node:crypto'
+// Sobrescribe el handler por defecto (/mcp) para exigir un Bearer token.
+// - Sin login: solo la clave fija MCP_API_KEY (las acciones quedan a nombre de "Agente MCP").
+// - Con login: tokens de OAuth o claves personales (a nombre de su dueño) y, si está
+//   configurada, también la clave fija como cuenta de servicio. Sin token válido responde 401
+//   con WWW-Authenticate, que lleva al cliente a los metadatos OAuth (RFC 9728).
 
-/** Compara en tiempo constante para no filtrar el token por diferencias de tiempo. */
-function safeEqual(a: string, b: string) {
-  const bufA = Buffer.from(a)
-  const bufB = Buffer.from(b)
-  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB)
+/** La clave de desarrollo no vale en producción. */
+const staticKey = () => {
+  const { mcpApiKey } = useRuntimeConfig()
+  return mcpApiKey && (import.meta.dev || mcpApiKey !== 'dev-secret-key') ? mcpApiKey : null
 }
 
-// Sobrescribe el handler por defecto (/mcp) para exigir Bearer Token.
+const bearerToken = (header: string | undefined) => (header?.startsWith('Bearer ') ? header.slice(7).trim() : '')
+
 export default defineMcpHandler({
-  middleware: (event) => {
-    const { mcpApiKey } = useRuntimeConfig()
+  middleware: async (event) => {
+    const token = bearerToken(getHeader(event, 'authorization'))
+    const key = staticKey()
 
-    if (!import.meta.dev && mcpApiKey === 'dev-secret-key') {
-      throw createError({ statusCode: 500, statusMessage: 'MCP_API_KEY no configurada para producción' })
+    if (!isAuthEnabled()) {
+      if (!key) throw createError({ statusCode: 500, statusMessage: 'MCP_API_KEY no configurada para producción' })
+      if (!safeEqual(token, key)) throw createError({ statusCode: 401, statusMessage: 'Unauthorized MCP client' })
+      return
     }
 
-    const auth = getHeader(event, 'authorization') ?? ''
-    if (!safeEqual(auth, `Bearer ${mcpApiKey}`)) {
-      throw createError({ statusCode: 401, statusMessage: 'Unauthorized MCP client' })
+    if (token && key && safeEqual(token, key)) return
+    const user = token ? await resolveBearer(token) : null
+    if (user) {
+      event.context.mcpUser = user
+      return
     }
+
+    const metadata = `${getPublicOrigin(event)}/.well-known/oauth-protected-resource`
+    setResponseHeader(
+      event,
+      'WWW-Authenticate',
+      token
+        ? `Bearer error="invalid_token", error_description="Token inválido o vencido", resource_metadata="${metadata}"`
+        : `Bearer resource_metadata="${metadata}"`,
+    )
+    throw createError({ statusCode: 401, statusMessage: 'Unauthorized MCP client' })
   },
 })
