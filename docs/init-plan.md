@@ -560,6 +560,11 @@ Retrospectiva antes de la Fase 5 (revisión de reuso, simplificación, eficienci
   - `GET /api/deals` (`listDealOptions`): lista liviana para `DealLinkDrawer`.
   - La cookie `board-collapsed` se guarda por pipeline, solo con lo que difiere de la regla por defecto, y se poda al cargar (etapas y pipelines que ya no existen).
 
+### Iteración: Selector de período ✅
+
+- `AppDateRangePicker` en el encabezado del tablero, a la izquierda del selector de vista: rangos típicos (hoy, esta semana, últimos 7/30/90 días, este mes, mes pasado, trimestre, año; próximos 30/90 días para el cierre) y **Personalizado**, que abre una columna con el calendario (Cally, estilado por daisyUI) y muestra el rango elegido como texto.
+- Filtra por fecha de creación o de cierre estimado. Vive en la URL (`?range=`, `?from=&to=`, `?date=close`, ver `useDealDateRange`) y se combina con filtros y búsqueda en el tablero, la lista y las cifras. Lógica de rangos en `shared/utils/date-ranges.ts`.
+
 ---
 
 ### Fase 5: Endurecimiento ⬜

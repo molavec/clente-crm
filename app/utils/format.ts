@@ -76,3 +76,20 @@ export function describeClose(isoDate: string | null) {
   const label = days > 1 ? `${days} días` : days === 1 ? 'Mañana' : days === 0 ? 'Hoy' : 'Vencido'
   return { label, overdue: days < 0, date: formatShortDate(isoDate)! }
 }
+
+const dayMonth = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short' })
+
+/**
+ * "3 de dic – 15 de dic de 2026", "28 de dic de 2025 – 4 de ene de 2026" (días 'AAAA-MM-DD',
+ * extremos incluidos). Sin formatRange: Node y el navegador lo separan con espacios distintos
+ * y el texto no coincidiría al hidratar.
+ */
+export function formatDateRange(from: string, to: string) {
+  const toDate = (day: string) => {
+    const [y, m, d] = day.split('-').map(Number)
+    return new Date(y!, m! - 1, d!)
+  }
+  if (from === to) return shortDate.format(toDate(from))
+  const start = from.slice(0, 4) === to.slice(0, 4) ? dayMonth.format(toDate(from)) : shortDate.format(toDate(from))
+  return `${start} – ${shortDate.format(toDate(to))}`
+}

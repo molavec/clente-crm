@@ -4,6 +4,7 @@
 
 import type { BoardDeal, CompanyRow, ContactRow } from '../types/crm'
 import { COMPANY_SIZES, DEAL_SOURCES, daysUntil, toOptions } from './deal-options'
+import { toLocalDay } from './date-ranges'
 import { normalizeText } from './names'
 
 // ─── Modelo ─────────────────────────────────────────────────────────────────
@@ -142,13 +143,6 @@ export const FILTER_FIELDS: Record<ViewResource, Record<string, FilterField<neve
 
 const isEmpty = (raw: unknown) =>
   raw === null || raw === undefined || raw === '' || (Array.isArray(raw) && raw.length === 0)
-
-/** 'AAAA-MM-DD' local de una fecha ISO (o la misma si ya es solo fecha). */
-const toLocalDay = (iso: string) => {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 const matchesDate = (raw: string, rule: FilterRule, today: Date) => {
   const days = daysUntil(toLocalDay(raw), today) // negativo: ya pasó

@@ -12,6 +12,12 @@ export default defineNuxtConfig({
   vite: {
     plugins: [tailwindcss()],
   },
+  vue: {
+    compilerOptions: {
+      // Web components del calendario Cally (app/plugins/cally.client.ts)
+      isCustomElement: (tag) => tag.startsWith('calendar-'),
+    },
+  },
   runtimeConfig: {
     // Se sobrescriben con NUXT_DATABASE_URL / NUXT_MCP_API_KEY en producción
     databaseUrl: process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/nuxtcrm',

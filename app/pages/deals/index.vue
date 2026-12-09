@@ -36,6 +36,8 @@ const { search, rules, activeView, activeRules, dirty, filtering, matches, reset
   (d) => [d.title, d.contact?.name, d.company?.name],
 )
 const filterOptions = useFilterOptions(() => pipeline.value?.id)
+// Período (?range=…): filtra por fecha de creación o de cierre estimado
+const { range: dateRange, field: dateField, matches: matchesDate } = useDealDateRange()
 
 useHead({ title: () => pipeline.value?.name ?? 'Pipeline' })
 
@@ -43,10 +45,15 @@ useHead({ title: () => pipeline.value?.name ?? 'Pipeline' })
 // Computed
 // #############
 /**
- * Filtro que reciben el tablero, la lista y las cifras (sin filtros, ninguno).
- * El tablero no se copia: cada vista oculta los deals que no lo cumplen.
+ * Filtro que reciben el tablero, la lista y las cifras: reglas y búsqueda, y el período
+ * (sin ninguno de ellos, undefined). El tablero no se copia: cada vista oculta lo que no lo cumple.
  */
-const dealFilter = computed(() => (filtering.value ? matches.value : undefined))
+const dealFilter = computed(() => {
+  const byRules = filtering.value ? matches.value : undefined
+  const byDate = matchesDate.value
+  if (byRules && byDate) return (deal: BoardDeal) => byDate(deal) && byRules(deal)
+  return byRules ?? byDate
+})
 
 const totalCount = computed(() => board.value.reduce((n, s) => n + s.deals.length, 0))
 const shownCount = computed(() => {
@@ -108,6 +115,12 @@ const handleMove = async ({ deal, stageId, position, stageChanged }: { deal: Boa
           </NuxtLink>
         </div>
         <div v-if="pipeline && board.length" class="actions">
+          <AppDateRangePicker
+            v-model="dateRange"
+            v-model:field="dateField"
+            :fields="DATE_RANGE_FIELDS"
+            :future="dateField === 'close'"
+          />
           <div class="join" role="group" aria-label="Vista">
             <button
               type="button"
@@ -152,7 +165,7 @@ const handleMove = async ({ deal, stageId, position, stageChanged }: { deal: Boa
       <div v-if="pipeline && board.length && !headerCollapsed" class="header-row">
         <DealBoardStats :stages="board" :matches="dealFilter" />
         <div class="toolbar">
-          <span v-if="filtering" class="count">{{ shownCount }} de {{ totalCount }} deals</span>
+          <span v-if="dealFilter" class="count">{{ shownCount }} de {{ totalCount }} deals</span>
           <button
             type="button"
             class="btn btn-sm"
