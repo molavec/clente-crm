@@ -81,38 +81,23 @@ export interface BoardStage extends Stage {
   deals: BoardDeal[]
 }
 
-export interface ContactRow {
+/** Referencia mínima a otra entidad (empresa, pipeline, usuario...). */
+export interface EntityRef {
   id: string
   name: string
-  emails: ContactValue[]
-  phones: ContactValue[]
-  email: string | null
-  phone: string | null
-  role: string | null
-  createdAt: string
-  company: { id: string, name: string } | null
+}
+
+export interface ContactRow extends Pick<Contact, 'id' | 'name' | 'emails' | 'phones' | 'email' | 'phone' | 'role' | 'createdAt'> {
+  company: EntityRef | null
   dealCount: number
 }
 
-export interface CompanyRow {
-  id: string
-  name: string
-  website: string | null
-  industry: string | null
-  /** Clave de COMPANY_SIZES. */
-  size: string | null
-  email: string | null
-  phone: string | null
-  createdAt: string
+export interface CompanyRow extends Pick<Company, 'id' | 'name' | 'website' | 'industry' | 'size' | 'email' | 'phone' | 'createdAt'> {
   contactCount: number
   dealCount: number
 }
 
-export interface StageRef {
-  id: string
-  name: string
-  outcome: StageOutcome
-}
+export type StageRef = Pick<Stage, 'id' | 'name' | 'outcome'>
 
 export interface Note {
   id: string
@@ -124,15 +109,12 @@ export interface Note {
   deal: { id: string, title: string } | null
 }
 
-export interface UserRef {
-  id: string
-  name: string
-}
+export type UserRef = EntityRef
 
 /** Contacto que participa en un deal. */
 export interface DealContact extends Contact {
   isPrimary: boolean
-  company: { id: string, name: string } | null
+  company: EntityRef | null
 }
 
 /** Pipeline en el menú y los selectores. */
@@ -162,26 +144,36 @@ export interface PipelineDetail {
 
 export interface DealDetail extends BoardDeal {
   stage: StageRef
-  pipeline: { id: string, name: string }
+  pipeline: EntityRef
   owner: UserRef | null
   /** Todos los contactos del deal: el principal primero. */
   contacts: DealContact[]
 }
 
+/** Deal en las fichas de contacto y empresa. */
+export interface DealSummary {
+  id: string
+  title: string
+  value: number
+  stage: StageRef
+}
+
 export interface ContactDetail extends Contact {
   company: Company | null
-  deals: { id: string, title: string, value: number, stage: StageRef }[]
+  deals: DealSummary[]
 }
 
 export interface CompanyDetail extends Company {
   contacts: { id: string, name: string, email: string | null, phone: string | null, dealCount: number }[]
   /** Deals en que participa algún contacto de la empresa, con su contacto principal. */
-  deals: { id: string, title: string, value: number, stage: StageRef, contact: { id: string, name: string } | null }[]
+  deals: (DealSummary & { contact: EntityRef | null })[]
 }
+
+export type ActivityType = 'note' | 'stage_change' | 'mcp_action'
 
 export interface Activity {
   id: string
-  type: 'note' | 'stage_change' | 'mcp_action' | string
+  type: ActivityType
   content: string
   createdAt: string
 }

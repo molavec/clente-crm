@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { pgTable, uuid, text, integer, doublePrecision, timestamp, date, boolean, jsonb, index, uniqueIndex, check, primaryKey } from 'drizzle-orm/pg-core'
-import type { ContactValue } from '../../shared/types/crm'
-import type { FilterRule } from '../../shared/utils/filters'
+import type { ActivityType, ContactValue, StageOutcome } from '../../shared/types/crm'
+import type { FilterRule, ViewResource } from '../../shared/utils/filters'
 
 /** Embudo de ventas: cada uno tiene sus propias etapas. */
 export const pipelines = pgTable('pipelines', {
@@ -18,7 +18,7 @@ export const stages = pgTable('stages', {
   name: text('name').notNull(),
   order: integer('order').notNull(),
   // Etapa de cierre: 'won' (ganado) o 'lost' (perdido); null en las etapas abiertas
-  outcome: text('outcome'),
+  outcome: text('outcome').$type<NonNullable<StageOutcome>>(),
   // Probabilidad de cierre en % de los deals en esta etapa (Ganado 100, Perdido 0)
   probability: integer('probability').default(0).notNull(),
 }, (t) => [
@@ -110,7 +110,7 @@ export const dealContacts = pgTable('deal_contacts', {
 export const activities = pgTable('activities', {
   id: uuid('id').defaultRandom().primaryKey(),
   dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'cascade' }).notNull(),
-  type: text('type').default('note').notNull(), // 'note' | 'stage_change' | 'mcp_action'
+  type: text('type').$type<ActivityType>().default('note').notNull(),
   content: text('content').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
@@ -158,8 +158,8 @@ export const notes = pgTable('notes', {
 export const savedViews = pgTable('saved_views', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
-  // 'deals' | 'contacts' | 'companies' (VIEW_RESOURCES)
-  resource: text('resource').notNull(),
+  // VIEW_RESOURCES de shared/utils/filters.ts
+  resource: text('resource').$type<ViewResource>().notNull(),
   name: text('name').notNull(),
   // FilterRule[] de shared/utils/filters.ts
   filters: jsonb('filters').$type<FilterRule[]>().default(sql`'[]'::jsonb`).notNull(),

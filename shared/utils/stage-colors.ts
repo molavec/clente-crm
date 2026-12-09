@@ -1,6 +1,6 @@
 // Colores de las etapas de un pipeline (no se guardan en la base: se calculan).
+import type { StageOutcome } from '../types/crm'
 import { stageTone } from './deal-options'
-
 
 /** Verde de la primera etapa abierta: % de --color-success mezclado con blanco. */
 const STAGE_START_PCT = 40
@@ -10,7 +10,7 @@ const STAGE_START_PCT = 40
  * claro al verde de Ganado, repartidas según cuántas haya; Ganado es el verde pleno
  * y Perdido el rojo. Con color-mix sobre las variables del tema, sigue claro/oscuro.
  */
-export function stageColors(stages: { id: string, outcome: 'won' | 'lost' | null }[]) {
+export function stageColors(stages: { id: string, outcome: StageOutcome }[]) {
   const open = stages.filter((s) => !s.outcome)
   const colors: Record<string, string> = {}
   open.forEach((stage, i) => {
@@ -28,7 +28,7 @@ export function stageColors(stages: { id: string, outcome: 'won' | 'lost' | null
  * Estilo de un badge de etapa con su color calculado (fondo pleno y texto oscuro).
  * Sin color conocido (p. ej. no se tiene la lista de etapas) se usa stageBadgeClass.
  */
-export function stageBadgeStyle(color: string | undefined, outcome: 'won' | 'lost' | null) {
+export function stageBadgeStyle(color: string | undefined, outcome: StageOutcome) {
   if (!color) return {}
   const text = outcome === 'lost' ? 'var(--color-error-content)' : 'var(--color-success-content)'
   return { background: color, borderColor: color, color: text }

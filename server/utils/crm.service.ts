@@ -2,7 +2,6 @@ import { and, eq, asc, desc, ilike, or, inArray, isNull, sql, type SQL } from 'd
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { DEFAULT_STAGES } from '../database/default-stages'
 import { pipelines, stages, companies, contacts, deals, dealContacts, activities, notes, users, savedViews } from '../database/schema'
-import type { ViewResource } from '../../shared/utils/filters'
 
 const POSITION_GAP = 1000
 
@@ -53,11 +52,11 @@ function assertHasChanges(input: object) {
 
 // ─── Selects y actividad compartidos ────────────────────────────────────────
 
-const stageRefColumns = { id: stages.id, name: stages.name, outcome: sql<StageOutcome>`${stages.outcome}` }
+const stageRefColumns = { id: stages.id, name: stages.name, outcome: stages.outcome }
 const companyRefColumns = { id: companies.id, name: companies.name }
 
 /** Registra en el historial del deal; lo hecho por MCP queda siempre como mcp_action. */
-const logActivity = (db: Db, dealId: string, source: ActivitySource, type: 'note' | 'stage_change', content: string) =>
+const logActivity = (db: Db, dealId: string, source: ActivitySource, type: Exclude<ActivityType, 'mcp_action'>, content: string) =>
   db.insert(activities).values({ dealId, type: source === 'mcp' ? 'mcp_action' : type, content })
 
 /** El deal con el nombre de su etapa (para el texto del cambio de etapa). */
@@ -102,7 +101,7 @@ export async function listStages(pipelineId?: string) {
     .innerJoin(pipelines, eq(stages.pipelineId, pipelines.id))
     .where(pipelineId ? eq(stages.pipelineId, pipelineId) : undefined)
     .orderBy(asc(pipelines.order), asc(stages.order))
-  return rows.map(({ stage }) => ({ ...stage, outcome: stage.outcome as StageOutcome }))
+  return rows.map(({ stage }) => stage)
 }
 
 /** Tablero de un pipeline (o de todos): sus etapas con los deals de cada una. */
@@ -164,7 +163,7 @@ export async function getPipeline(id: string) {
     .orderBy(asc(stages.order))
   return {
     ...pipeline,
-    stages: rows.map(({ stage, dealCount }) => ({ ...stage, outcome: stage.outcome as StageOutcome, dealCount })),
+    stages: rows.map(({ stage, dealCount }) => ({ ...stage, dealCount })),
   }
 }
 
@@ -848,12 +847,12 @@ export async function listViews(userId: string) {
     .from(savedViews)
     .where(eq(savedViews.userId, userId))
     .orderBy(asc(savedViews.createdAt))
-  return rows.map((v) => ({ ...v, resource: v.resource as ViewResource, builtIn: false as const }))
+  return rows.map((v) => ({ ...v, builtIn: false as const }))
 }
 
 export async function createView(userId: string, input: ViewCreateInput) {
   const [view] = await useDb().insert(savedViews).values({ userId, ...input }).returning(viewColumns)
-  return { ...view!, resource: view!.resource as ViewResource, builtIn: false as const }
+  return { ...view!, builtIn: false as const }
 }
 
 /** Solo el dueño la edita; las reglas se validan contra el listado de la vista. */
@@ -862,11 +861,11 @@ export async function updateView(userId: string, id: string, input: ViewUpdateIn
   const [current] = await db.select(viewColumns).from(savedViews).where(and(eq(savedViews.id, id), eq(savedViews.userId, userId)))
   if (!current) notFound('la vista', id)
   if (input.filters) {
-    const issues = viewRuleIssues(current.resource as ViewResource, input.filters)
+    const issues = viewRuleIssues(current.resource, input.filters)
     if (issues.length) throw createError({ statusCode: 400, statusMessage: issues[0]!.message, data: { issues } })
   }
   const [view] = await db.update(savedViews).set(input).where(eq(savedViews.id, id)).returning(viewColumns)
-  return { ...view!, resource: view!.resource as ViewResource, builtIn: false as const }
+  return { ...view!, builtIn: false as const }
 }
 
 export async function deleteView(userId: string, id: string) {

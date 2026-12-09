@@ -1,4 +1,5 @@
 // Opciones fijas de deals y empresas (clave guardada → texto visible).
+import type { StageOutcome } from '../types/crm'
 
 /** Origen del lead. */
 export const DEAL_SOURCES = {
@@ -24,12 +25,12 @@ export const COMPANY_SIZES = {
  * Color de una etapa según su cierre (no se guarda en la base): Ganado en verde,
  * Perdido en rojo y las abiertas sin color propio.
  */
-export function stageTone(outcome: 'won' | 'lost' | null) {
+export function stageTone(outcome: StageOutcome) {
   return outcome === 'won' ? 'success' : outcome === 'lost' ? 'error' : null
 }
 
 /** Clase de badge de daisyUI para una etapa ('' en las abiertas: badge por defecto). */
-export function stageBadgeClass(outcome: 'won' | 'lost' | null) {
+export function stageBadgeClass(outcome: StageOutcome) {
   const tone = stageTone(outcome)
   return tone ? `badge-${tone}` : ''
 }

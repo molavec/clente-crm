@@ -115,13 +115,13 @@ export const companyUpdateSchema = companySchema.partial()
 /** Etiquetas: sin vacías ni repetidas (sin distinguir mayúsculas), en orden. */
 const tagList = valueList(z.string().trim().max(40, 'Etiqueta de máximo 40 caracteres'), (t) => t, (t) => t.toLowerCase())
 
+/** Porcentaje entero 0–100 (probabilidad de un deal o de una etapa). */
+const percent = z.number().int('Debe ser un número entero').min(0, 'Entre 0 y 100').max(100, 'Entre 0 y 100')
+
 /**
  * Datos de seguimiento de un deal: compartidos por la edición (PATCH) y la
  * creación (API y herramienta MCP create-lead).
  */
-/** Porcentaje entero 0–100 (probabilidad de un deal o de una etapa). */
-const percent = z.number().int('Debe ser un número entero').min(0, 'Entre 0 y 100').max(100, 'Entre 0 y 100')
-
 const dealDetailsShape = {
   probability: percent.nullable()
     .describe('Probabilidad de cierre en % (0–100); null para heredar la de la etapa'),
@@ -132,9 +132,12 @@ const dealDetailsShape = {
   tags: tagList.describe('Etiquetas libres del deal (p. ej. ["Q1", "Infraestructura"])'),
 }
 
+const dealTitle = z.string().trim().min(1, 'El título es obligatorio').max(300, 'Máximo 300 caracteres')
+const dealValue = z.number().int().min(0)
+
 export const dealUpdateSchema = z.object({
-  title: z.string().trim().min(1, 'El título es obligatorio').max(300),
-  value: z.number().int().min(0),
+  title: dealTitle,
+  value: dealValue,
   stageId: z.uuid(),
   ownerId: z.uuid().nullable(),
   ...dealDetailsShape,
@@ -142,17 +145,14 @@ export const dealUpdateSchema = z.object({
 
 /** Alta de deal: lo usan la API REST (z.object) y la herramienta MCP create-lead (inputSchema). */
 export const createDealShape = {
-  title: z.string().trim().min(1).describe('Título del negocio o proyecto'),
-  value: z.number().int().min(0).optional().describe('Valor estimado en moneda local (entero)'),
+  title: dealTitle.describe('Título del negocio o proyecto'),
+  value: dealValue.optional().describe('Valor estimado en moneda local (entero)'),
   stageId: z.uuid().describe('UUID de la etapa inicial'),
   contactId: z.uuid().optional().describe('UUID de un contacto existente (tiene prioridad sobre contactName)'),
   contactName: z.string().trim().min(1).optional().describe('Nombre completo de un contacto nuevo, si no se pasa contactId (la primera palabra es el nombre y el resto los apellidos)'),
   contactEmail: z.email().optional().describe('Correo electrónico del contacto nuevo'),
   company: z.string().trim().min(1).optional().describe('Empresa del contacto nuevo (se reutiliza si ya existe, si no se crea)'),
-  probability: dealDetailsShape.probability.optional(),
-  expectedCloseDate: dealDetailsShape.expectedCloseDate.optional(),
-  source: dealDetailsShape.source.optional(),
-  tags: dealDetailsShape.tags,
+  ...z.object(dealDetailsShape).partial().shape,
 }
 
 export const createDealSchema = z.object(createDealShape)
