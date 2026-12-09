@@ -118,11 +118,11 @@ Cada fase deja algo funcionando y verificable antes de pasar a la siguiente. Est
 | Fase | Objetivo | Entregable verificable | Estado |
 |------|----------|------------------------|--------|
 | 0 | Entorno local | `pnpm db:up` deja PostgreSQL sano | ✅ |
-| 1 | Base de datos | Tablas creadas + etapas sembradas | ✅ Migraciones `0000`–`0011` aplicadas |
+| 1 | Base de datos | Tablas creadas + etapas sembradas | ✅ Migraciones `0000`–`0014` aplicadas |
 | 2 | Lógica de negocio + API REST | `curl /api/board` devuelve etapas con deals | ✅ Probada con datos reales |
 | 3 | Interfaz (Kanban + Lista) | Arrastrar una tarjeta persiste tras recargar | ✅ Mover deals persiste (falta una prueba formal del arrastre en navegador) |
 | 4 | Capa MCP | Un cliente MCP crea un lead y busca empresas con token | ✅ `create-lead` probado: el deal aparece en el tablero |
-| — | Iteraciones: Notas, Vistas y CRUD, Contactos y empresas, Deal y varios contactos, Componentes, Pipelines, Sidebar y listados | Ver abajo | ✅ |
+| — | Iteraciones: Notas, Vistas y CRUD, Contactos y empresas, Deal y varios contactos, Componentes, Pipelines, Sidebar y listados, Probabilidad por etapa, Simplificación | Ver abajo | ✅ |
 | 5 | Endurecimiento | Auth REST, tests, CI, Dockerfile | ⬜ **Siguiente** |
 | 6 | Iteraciones de producto | Ver Roadmap (sección 6) | 🟡 Parcial: drawer de detalle y recurso `pipeline-stages` hechos |
 
@@ -539,6 +539,21 @@ Las fichas de deal, contacto y empresa se editan en línea (no hay páginas `/ed
 
 - **Sidebar riel + panel** (`AppSidebar`): riel de secciones y panel con pipelines (deals abiertos y valor), vistas y resumen; panel ocultable; tema claro/oscuro en cookie. Paleta "Verde Nuxt".
 - **Listados, vistas y tablero:** filtros, orden por columna, columnas configurables, vistas guardadas, scroll superpuesto y colores de etapa en degradado. Detalle en `docs/plan-listados-y-tablero.md`.
+
+### Iteración: Probabilidad por etapa ✅
+
+- Cada etapa tiene su probabilidad de cierre (Ganado 100 y Perdido 0, fijas), editable en la configuración del pipeline.
+- `deals.probability` es `null` mientras el deal hereda la de su etapa; la API devuelve la efectiva y `probabilityInherited`. Un valor puesto a mano se mantiene al mover el deal; vaciarlo en la ficha vuelve a heredar.
+
+### Iteración: Simplificación ✅
+
+Retrospectiva antes de la Fase 5 (revisión de reuso, simplificación, eficiencia y altitud), sin cambiar comportamiento:
+
+- **Servicio:** `withTx` y tipo `Db`, `assertExists`, `notFound`/`conflict`, `logActivity`; orden de etapas en un solo UPDATE; fichas y notas con consultas en paralelo.
+- **Tipos:** columnas tipadas con `$type` en el esquema (sin casts); `EntityRef`, `DealSummary`, `ActivityType`.
+- **API y MCP:** fábricas `defineDeleteHandler` y `defineNote*Handler` (`server/utils/handlers.ts`); las tools usan `jsonResult` del toolkit; `MCP_AGENT` en `server/database/system-users.ts`.
+- **Frontend:** `useAction` (acciones con busy, recarga y toast), utilidades (`formatShortDate`, `sumValues`, `queryString`, `boardPath`, `optionLabel`, `contactHref`), componentes `AppLinkDrawer`, `DealStageSelect`, `DealStageBadge` y `DealActivityTabs`; estilos de fichas en `main.css`.
+- **Pendiente de esa revisión:** filtrar el tablero sin copiarlo (hoy, con filtros, cada arrastre recarga el tablero), calcular el color de etapa una sola vez, campos de etapa en `BoardDeal` y `filtered` en `useListFilters`, endpoint liviano para el drawer de vínculo de deals, poda de la cookie `board-collapsed`.
 
 ---
 
