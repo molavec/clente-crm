@@ -1,8 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import { users } from '../database/schema'
-
-// Debe coincidir con el usuario de sistema que crea server/database/seed.ts
-export const MCP_AGENT_EMAIL = 'mcp-agent@system.local'
+import { MCP_AGENT } from '../database/system-users'
 
 async function findUserByEmail(email: string) {
   const [user] = await useDb()
@@ -29,5 +27,5 @@ export function getCurrentUser() {
 
 /** Usuario de sistema con el que firman las acciones de agentes MCP. */
 export function getMcpAgentUser() {
-  return findUserByEmail(MCP_AGENT_EMAIL)
+  return findUserByEmail(MCP_AGENT.email)
 }

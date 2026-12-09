@@ -1,7 +1,2 @@
-export default defineEventHandler(async (event) => {
-  const { id } = routeParamsAs(event, idParamSchema)
-  const user = await getCurrentUser()
-  await deleteView(user.id, id)
-  setResponseStatus(event, 204)
-  return null
-})
+/** Solo el dueño borra sus vistas. */
+export default defineDeleteHandler(async (id) => deleteView((await getCurrentUser()).id, id))

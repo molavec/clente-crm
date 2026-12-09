@@ -2,12 +2,10 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { DEFAULT_STAGES } from './default-stages'
 import { pipelines, stages, users } from './schema'
+import { MCP_AGENT } from './system-users'
 
 // Script independiente de Nuxt: crea y cierra su propia conexión.
 // Idempotente: se puede ejecutar varias veces sin duplicar datos.
-
-// Debe coincidir con MCP_AGENT_EMAIL de server/utils/users.ts
-const MCP_AGENT = { name: 'Agente MCP', email: 'mcp-agent@system.local', isSystem: true }
 
 const url = process.env.DATABASE_URL
 if (!url) {

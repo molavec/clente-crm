@@ -3,9 +3,6 @@ export default defineMcpTool({
   inputSchema: { ...noteTargetShape, ...createNoteShape },
   async handler({ targetType, targetId, content }) {
     const agent = await getMcpAgentUser()
-    const note = await createNote({ type: targetType, id: targetId }, content, agent.id)
-    return {
-      content: [{ type: 'text', text: JSON.stringify(note, null, 2) }],
-    }
+    return jsonResult(await createNote({ type: targetType, id: targetId }, content, agent.id))
   },
 })

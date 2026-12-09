@@ -38,6 +38,12 @@ export const noteTargetShape = {
 
 export const createNoteSchema = z.object(createNoteShape)
 
+/** Herramienta MCP companies-search. */
+export const companiesSearchShape = {
+  query: z.string().trim().min(1).describe('Texto a buscar en el nombre o la industria de la empresa'),
+  limit: z.number().int().min(1).max(100).optional().describe('Máximo de resultados (por defecto 20)'),
+}
+
 export type NoteTargetType = z.infer<typeof noteTargetType>
 export interface NoteTarget { type: NoteTargetType, id: string }
 
