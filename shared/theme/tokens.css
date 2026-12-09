@@ -1,0 +1,17 @@
+/*
+ * Tokens de color compartidos por el CRM y la landing (tema "Verde Nuxt").
+ * Escala completa (50–950) para Nuxt UI; daisyUI puede tomar un tono por rol.
+ */
+@theme static {
+  --color-brand-50: #e6fff4;
+  --color-brand-100: #c2ffe3;
+  --color-brand-200: #8affca;
+  --color-brand-300: #4dfaae;
+  --color-brand-400: #1aed95;
+  --color-brand-500: #00dc82;
+  --color-brand-600: #00c16a;
+  --color-brand-700: #009654;
+  --color-brand-800: #047645;
+  --color-brand-900: #06613b;
+  --color-brand-950: #003720;
+}
