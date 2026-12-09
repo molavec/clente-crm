@@ -88,10 +88,3 @@ const filtered = computed(() => {
     </AppDataTable>
   </div>
 </template>
-
-<style scoped>
-.view-name {
-  font-weight: 500;
-  opacity: 0.55;
-}
-</style>

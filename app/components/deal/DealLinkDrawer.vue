@@ -40,8 +40,6 @@ const { data: pipelines } = usePipelineList()
 // #############
 // Computed
 // #############
-const stages = computed(() => board.value.map(({ id, name, pipelineId }) => ({ id, name, pipelineId })))
-const stageGroups = computed(() => groupStagesByPipeline(pipelines.value, stages.value))
 const allDeals = computed(() => board.value.flatMap((s) => s.deals.map((d) => ({ ...d, stage: s }))))
 const results = computed(() => allDeals.value.filter((d) => matchesSearch(form.title, [d.title])))
 
@@ -52,7 +50,7 @@ watch(() => props.open, async (open) => {
   if (!open) return
   Object.assign(form, { title: '', value: 0, stageId: '' })
   await execute()
-  form.stageId ||= stages.value[0]?.id ?? ''
+  form.stageId ||= board.value[0]?.id ?? ''
   await nextTick()
   titleInput.value?.focus()
 })
@@ -81,7 +79,7 @@ const create = async () => {
 }
 
 const link = async (deal: (typeof allDeals.value)[number]) => {
-  if (saving.value || isLinked(deal.id)) return
+  if (saving.value) return
   saving.value = true
   try {
     await deals.addContact(deal.id, props.contactId)
@@ -97,77 +95,43 @@ const link = async (deal: (typeof allDeals.value)[number]) => {
 </script>
 
 <template>
-  <AppDrawer :open="open" label="Vincular deal" @close="emit('close')">
-    <div class="body">
-      <header class="flex items-start justify-between gap-2">
-        <div>
-          <p class="text-xs uppercase tracking-wider opacity-60">{{ contactName }}</p>
-          <h2 class="text-xl font-bold">Vincular deal</h2>
-        </div>
-        <button class="btn btn-sm btn-ghost btn-square" aria-label="Cerrar" @click="emit('close')">✕</button>
-      </header>
-
-      <!-- Nuevo deal: el título también filtra la lista de abajo -->
-      <form class="flex flex-col gap-3" @submit.prevent="create">
+  <AppLinkDrawer
+    :open="open"
+    title="Vincular deal"
+    :eyebrow="contactName"
+    :items="results"
+    :is-linked="(deal) => isLinked(deal.id)"
+    :pending="pending"
+    :saving="saving"
+    :can-save="!!form.title.trim() && !!form.stageId"
+    loading-text="Cargando deals…"
+    empty-text="Ningún deal coincide. Guarda el nuevo con el formulario de arriba."
+    @close="emit('close')"
+    @save="create"
+    @pick="link"
+  >
+    <!-- Nuevo deal: el título también filtra la lista -->
+    <template #form>
+      <label class="flex flex-col gap-1">
+        <span class="text-sm opacity-70">Título *</span>
+        <input ref="titleInput" v-model="form.title" class="input w-full" required maxlength="300" placeholder="Título del deal">
+      </label>
+      <div class="grid grid-cols-2 gap-3">
         <label class="flex flex-col gap-1">
-          <span class="text-sm opacity-70">Título *</span>
-          <input ref="titleInput" v-model="form.title" class="input w-full" required maxlength="300" placeholder="Título del deal">
+          <span class="text-sm opacity-70">Valor</span>
+          <input v-model.number="form.value" type="number" min="0" step="1" class="input w-full">
         </label>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="text-sm opacity-70">Valor</span>
-            <input v-model.number="form.value" type="number" min="0" step="1" class="input w-full">
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-sm opacity-70">Etapa</span>
-            <select v-model="form.stageId" class="select w-full" required>
-              <template v-if="stageGroups.length > 1">
-                <optgroup v-for="group in stageGroups" :key="group.id" :label="group.name">
-                  <option v-for="s in group.stages" :key="s.id" :value="s.id">{{ s.name }}</option>
-                </optgroup>
-              </template>
-              <option v-for="s in stages" v-else :key="s.id" :value="s.id">{{ s.name }}</option>
-            </select>
-          </label>
-        </div>
-        <button type="submit" class="btn btn-primary self-end" :disabled="saving || !form.title.trim() || !form.stageId">
-          <span v-if="saving" class="loading loading-spinner loading-sm" />
-          Guardar nuevo
-        </button>
-      </form>
+        <label class="flex flex-col gap-1">
+          <span class="text-sm opacity-70">Etapa</span>
+          <DealStageSelect v-model="form.stageId" :stages="board" :pipelines="pipelines" />
+        </label>
+      </div>
+    </template>
 
-      <div class="divider my-0 text-xs opacity-60">o elige uno existente</div>
-
-      <p v-if="pending" class="text-sm opacity-60">Cargando deals…</p>
-      <p v-else-if="results.length === 0" class="text-sm opacity-60">
-        Ningún deal coincide. Guarda el nuevo con el formulario de arriba.
-      </p>
-      <ul v-else class="list bg-base-200 rounded-box">
-        <li v-for="deal in results" :key="deal.id" class="list-row items-center">
-          <div class="min-w-0">
-            <p class="font-medium truncate">{{ deal.title }}</p>
-            <p class="text-xs opacity-60 truncate">
-              {{ deal.stage.name }} · {{ formatMoney(deal.value) }}
-            </p>
-            <p class="text-xs opacity-60 truncate">{{ deal.contact?.name ?? 'Sin contacto' }}</p>
-          </div>
-          <span v-if="isLinked(deal.id)" class="badge badge-sm badge-ghost">Ya vinculado</span>
-          <button v-else class="btn btn-xs" :disabled="saving" @click="link(deal)">Vincular</button>
-        </li>
-      </ul>
-    </div>
-  </AppDrawer>
+    <template #item="{ item: deal }">
+      <p class="font-medium truncate">{{ deal.title }}</p>
+      <p class="text-xs opacity-60 truncate">{{ deal.stage.name }} · {{ formatMoney(deal.value) }}</p>
+      <p class="text-xs opacity-60 truncate">{{ deal.contact?.name ?? 'Sin contacto' }}</p>
+    </template>
+  </AppLinkDrawer>
 </template>
-
-<style scoped>
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding: 1.5rem;
-}
-
-.list-row {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-</style>

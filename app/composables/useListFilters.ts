@@ -15,12 +15,8 @@ export const useListFilters = async (resource: ViewResource) => {
   const rules = ref<FilterRule[]>([])
 
   /** Por defecto primero (no editables), luego las del usuario. */
-  const views = computed(() => [...DEFAULT_VIEWS[resource], ...saved.value.filter((v) => v.resource === resource)])
-
-  const activeView = computed(() => {
-    const id = queryString(route.query.view)
-    return views.value.find((v) => v.id === id) ?? DEFAULT_VIEWS[resource][0]!
-  })
+  const views = computed(() => viewsOf(resource, saved.value))
+  const activeView = computed(() => findActiveView(views.value, queryString(route.query.view)))
 
   // Al cambiar de vista (o al guardarla) las reglas vuelven a las de la vista
   watch(() => activeView.value, (view) => {

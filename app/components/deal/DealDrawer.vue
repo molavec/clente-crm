@@ -28,6 +28,7 @@ const emit = defineEmits<{ close: [], changed: [] }>()
 // #############
 // Estado reactivo
 // #############
+// Pestaña Actividad/Notas: se conserva al pasar de un deal a otro
 const tab = ref<'activity' | 'notes'>('activity')
 // "Abrir deal": id de la ficha a abrir cuando el panel termine de salir
 const pendingOpen = ref<string | null>(null)
@@ -97,7 +98,7 @@ const handleAfterLeave = () => {
                 <NuxtLink :to="`/companies/${deal.company.id}`" class="link link-hover truncate">{{ deal.company.name }}</NuxtLink>
                 <span class="opacity-50">·</span>
               </template>
-              <span class="badge badge-sm font-semibold" :style="stageBadgeStyle(stageColors(stages)[deal.stageId], deal.stage.outcome)">{{ deal.stage.name }}</span>
+              <DealStageBadge :stage="deal.stage" :stages="stages" />
             </p>
             <button class="btn btn-sm btn-ghost btn-square -mt-1 -mr-1" aria-label="Cerrar" @click="emit('close')">✕</button>
           </div>
@@ -182,15 +183,7 @@ const handleAfterLeave = () => {
         </section>
 
         <section class="box">
-          <div role="tablist" class="tabs tabs-box tabs-sm self-start">
-            <button role="tab" class="tab" :class="{ 'tab-active': tab === 'activity' }" @click="tab = 'activity'">Actividad</button>
-            <button role="tab" class="tab" :class="{ 'tab-active': tab === 'notes' }" @click="tab = 'notes'">Notas</button>
-          </div>
-          <div class="mt-3">
-            <!-- :key fuerza recargar al cambiar de deal o de etapa -->
-            <DealActivity v-if="tab === 'activity'" :key="`${deal.id}-${deal.updatedAt}`" :deal-id="deal.id" />
-            <NotesPanel v-else :key="deal.id" resource="deals" :id="deal.id" />
-          </div>
+          <DealActivityTabs v-model:tab="tab" :deal="deal" compact />
         </section>
       </template>
 

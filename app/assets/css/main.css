@@ -179,3 +179,60 @@ devframes-onboard {
 .header-glow {
   background: var(--header-glow);
 }
+
+/*
+ * Fuera de @layer, como los estilos scoped que reemplazan: así el :hover le gana a
+ * utilidades como bg-base-200 (capa utilities).
+ */
+/* Cuerpo de las fichas de contacto y empresa: columna de datos + columna de relacionados */
+.detail-layout {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .detail-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+}
+
+.detail-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+/* Lista de relacionados (deals de un contacto, contactos y deals de una empresa) */
+.detail-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.detail-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-field);
+}
+
+.detail-item:hover {
+  background-color: var(--color-base-300);
+}
+
+.detail-item-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Nombre de la vista aplicada junto al título de un listado */
+.view-name {
+  font-weight: 500;
+  opacity: 0.55;
+}

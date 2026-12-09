@@ -102,7 +102,7 @@ const create = async () => {
 
 const link = async (contact: ContactRow) => {
   const target = props.target
-  if (saving.value || isLinked(contact)) return
+  if (saving.value) return
   if (target.type === 'company' && contact.company) {
     const ok = await confirm({
       title: `¿Mover a ${contact.name}?`,
@@ -130,70 +130,45 @@ const link = async (contact: ContactRow) => {
 </script>
 
 <template>
-  <AppDrawer :open="open" label="Vincular contacto" @close="emit('close')">
-    <div class="body">
-      <header class="flex items-start justify-between gap-2">
-        <div>
-          <p class="text-xs uppercase tracking-wider opacity-60">{{ target.name }}</p>
-          <h2 class="text-xl font-bold">{{ target.type === 'deal' ? 'Agregar contacto al deal' : 'Vincular contacto' }}</h2>
-        </div>
-        <button class="btn btn-sm btn-ghost btn-square" aria-label="Cerrar" @click="emit('close')">✕</button>
-      </header>
-
-      <!-- Nuevo contacto: lo escrito también filtra la lista de abajo -->
-      <form class="flex flex-col gap-3" @submit.prevent="create">
+  <AppLinkDrawer
+    :open="open"
+    :title="target.type === 'deal' ? 'Agregar contacto al deal' : 'Vincular contacto'"
+    :eyebrow="target.name"
+    :items="results"
+    :is-linked="isLinked"
+    :pending="pending"
+    :saving="saving"
+    :can-save="!!form.name.trim()"
+    loading-text="Cargando contactos…"
+    empty-text="Ningún contacto coincide. Guarda el nuevo con el formulario de arriba."
+    @close="emit('close')"
+    @save="create"
+    @pick="link"
+  >
+    <!-- Nuevo contacto: lo escrito también filtra la lista -->
+    <template #form>
+      <label class="flex flex-col gap-1">
+        <span class="text-sm opacity-70">Nombre completo *</span>
+        <input ref="nameInput" v-model="form.name" class="input w-full" required maxlength="200" placeholder="Nombre y apellidos">
+      </label>
+      <div class="grid grid-cols-2 gap-3">
         <label class="flex flex-col gap-1">
-          <span class="text-sm opacity-70">Nombre completo *</span>
-          <input ref="nameInput" v-model="form.name" class="input w-full" required maxlength="200" placeholder="Nombre y apellidos">
+          <span class="text-sm opacity-70">Email</span>
+          <input v-model="form.email" type="email" class="input w-full" maxlength="320">
         </label>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="text-sm opacity-70">Email</span>
-            <input v-model="form.email" type="email" class="input w-full" maxlength="320">
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-sm opacity-70">Teléfono</span>
-            <input v-model="form.phone" type="tel" class="input w-full" maxlength="50">
-          </label>
-        </div>
-        <button type="submit" class="btn btn-primary self-end" :disabled="saving || !form.name.trim()">
-          <span v-if="saving" class="loading loading-spinner loading-sm" />
-          Guardar nuevo
-        </button>
-      </form>
+        <label class="flex flex-col gap-1">
+          <span class="text-sm opacity-70">Teléfono</span>
+          <input v-model="form.phone" type="tel" class="input w-full" maxlength="50">
+        </label>
+      </div>
+    </template>
 
-      <div class="divider my-0 text-xs opacity-60">o elige uno existente</div>
-
-      <p v-if="pending" class="text-sm opacity-60">Cargando contactos…</p>
-      <p v-else-if="results.length === 0" class="text-sm opacity-60">
-        Ningún contacto coincide. Guarda el nuevo con el formulario de arriba.
+    <template #item="{ item: contact }">
+      <p class="font-medium">{{ contact.name }}</p>
+      <p class="text-xs opacity-60 truncate">
+        {{ [contact.email, contact.phone].filter(Boolean).join(' · ') || 'Sin datos de contacto' }}
       </p>
-      <ul v-else class="list bg-base-200 rounded-box">
-        <li v-for="contact in results" :key="contact.id" class="list-row items-center">
-          <div class="min-w-0">
-            <p class="font-medium">{{ contact.name }}</p>
-            <p class="text-xs opacity-60 truncate">
-              {{ [contact.email, contact.phone].filter(Boolean).join(' · ') || 'Sin datos de contacto' }}
-            </p>
-            <p v-if="contact.company" class="text-xs opacity-60 truncate">{{ contact.company.name }}</p>
-          </div>
-          <span v-if="isLinked(contact)" class="badge badge-sm badge-ghost">Ya vinculado</span>
-          <button v-else class="btn btn-xs" :disabled="saving" @click="link(contact)">Vincular</button>
-        </li>
-      </ul>
-    </div>
-  </AppDrawer>
+      <p v-if="contact.company" class="text-xs opacity-60 truncate">{{ contact.company.name }}</p>
+    </template>
+  </AppLinkDrawer>
 </template>
-
-<style scoped>
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding: 1.5rem;
-}
-
-.list-row {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-</style>

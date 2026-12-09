@@ -97,13 +97,7 @@ const commitEdit = async () => {
     next = unchanged ? null : value ? items.value.map((v, j) => (j === target ? item : v)) : without(target)
   }
   if (!next) return cancel()
-
-  try {
-    await commit(next)
-    editing.value = null
-  } catch {
-    valueInput?.focus()
-  }
+  await editorAction(next)
 }
 
 /** Acciones del editor: guardan y cierran; si fallan, el editor sigue abierto. */

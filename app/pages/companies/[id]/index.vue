@@ -137,8 +137,8 @@ const remove = async () => {
         </template>
       </DetailHeader>
 
-      <div class="layout">
-        <div class="column">
+      <div class="detail-layout">
+        <div class="detail-column">
           <section class="card bg-base-100 shadow-sm">
             <div class="card-body gap-4">
               <!-- Etiqueta arriba del valor: los valores usan todo el ancho de la card -->
@@ -194,9 +194,9 @@ const remove = async () => {
                 Sin contactos.
                 <button class="link" @click="linkOpen = true">Vincular uno</button>
               </p>
-              <ul v-else class="items">
-                <li v-for="contact in company.contacts" :key="contact.id" class="item bg-base-200">
-                  <NuxtLink :to="`/contacts/${contact.id}`" class="item-link">
+              <ul v-else class="detail-items">
+                <li v-for="contact in company.contacts" :key="contact.id" class="detail-item bg-base-200">
+                  <NuxtLink :to="`/contacts/${contact.id}`" class="detail-item-link">
                     <span class="font-medium">{{ contact.name }}</span>
                     <span class="text-sm opacity-60 truncate">{{ contact.email }}</span>
                   </NuxtLink>
@@ -216,9 +216,9 @@ const remove = async () => {
               <p v-if="company.deals.length === 0" class="text-sm opacity-60">
                 Sin deals. Se muestran los deals de los contactos de la empresa.
               </p>
-              <ul v-else class="items">
+              <ul v-else class="detail-items">
                 <li v-for="deal in company.deals" :key="deal.id">
-                  <NuxtLink :to="`/deals/${deal.id}`" class="item deal bg-base-200">
+                  <NuxtLink :to="`/deals/${deal.id}`" class="detail-item deal bg-base-200">
                     <span class="min-w-0">
                       <span class="block font-medium truncate">{{ deal.title }}</span>
                       <span class="block text-xs opacity-60 truncate">{{ deal.contact?.name ?? 'Sin contacto' }}</span>
@@ -249,54 +249,9 @@ const remove = async () => {
 </template>
 
 <style scoped>
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-}
-
-.layout {
-  display: grid;
-  gap: 0.875rem;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 1024px) {
-  .layout {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
-  }
-}
-
-.items {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-field);
-}
-
-.item:hover {
-  background-color: var(--color-base-300);
-}
-
 .deal {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 0.75rem;
-}
-
-.item-link {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
 }
 </style>

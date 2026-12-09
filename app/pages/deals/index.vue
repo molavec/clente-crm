@@ -217,11 +217,6 @@ const handleMove = async ({ deal, stageId, position }: { deal: BoardDeal, stageI
 </template>
 
 <style scoped>
-.view-name {
-  font-weight: 500;
-  opacity: 0.55;
-}
-
 .board-header {
   display: flex;
   flex-direction: column;

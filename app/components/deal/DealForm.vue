@@ -51,9 +51,6 @@ const form = reactive<DealFormValue>({
 // #############
 // Computed
 // #############
-// Con un solo pipeline no hace falta agrupar
-const stageGroups = computed(() => groupStagesByPipeline(pipelines.value, stages.value))
-
 const canSubmit = computed(() =>
   form.title.trim()
   && form.stageId
@@ -75,14 +72,7 @@ const canSubmit = computed(() =>
       </label>
       <label class="field">
         <span class="label">Etapa *</span>
-        <select v-model="form.stageId" class="select w-full" required>
-          <template v-if="stageGroups.length > 1">
-            <optgroup v-for="group in stageGroups" :key="group.id" :label="group.name">
-              <option v-for="stage in group.stages" :key="stage.id" :value="stage.id">{{ stage.name }}</option>
-            </optgroup>
-          </template>
-          <option v-for="stage in stages" v-else :key="stage.id" :value="stage.id">{{ stage.name }}</option>
-        </select>
+        <DealStageSelect v-model="form.stageId" :stages="stages" :pipelines="pipelines" />
       </label>
     </div>
 

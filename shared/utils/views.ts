@@ -44,3 +44,11 @@ export const sameRules = (a: FilterRule[], b: FilterRule[]) =>
     const o = b[i]!
     return r.field === o.field && r.op === o.op && (r.value ?? null) === (o.value ?? null)
   })
+
+/** Vistas de un listado: las por defecto primero (no editables), luego las guardadas del usuario. */
+export const viewsOf = (resource: ViewResource, saved: ListView[]) =>
+  [...DEFAULT_VIEWS[resource], ...saved.filter((v) => v.resource === resource)]
+
+/** Vista aplicada según ?view=<id>; sin ella (o si ya no existe), la primera. */
+export const findActiveView = (views: ListView[], id: string | null) =>
+  views.find((v) => v.id === id) ?? views[0]!

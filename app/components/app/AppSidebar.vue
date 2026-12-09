@@ -75,14 +75,11 @@ const filteredPipelines = computed(() => {
 const maxOpenValue = computed(() => Math.max(1, ...pipelines.value.map((p) => p.openValue)))
 
 /** Vistas de la sección: las por defecto primero (no editables) y luego las propias. */
-const sectionViews = computed(() => [...DEFAULT_VIEWS[section.value], ...savedViews.value.filter((v) => v.resource === section.value)])
+const sectionViews = computed(() => viewsOf(section.value, savedViews.value))
 
 /** Vista aplicada en el listado abierto (?view=<id>; sin ella, la primera). Null fuera del listado. */
-const activeViewId = computed(() => {
-  if (route.path !== VIEW_RESOURCE_PATHS[section.value]) return null
-  const id = queryString(route.query.view)
-  return sectionViews.value.some((v) => v.id === id) ? id : sectionViews.value[0]?.id ?? null
-})
+const activeViewId = computed(() =>
+  route.path === VIEW_RESOURCE_PATHS[section.value] ? findActiveView(sectionViews.value, queryString(route.query.view)).id : null)
 
 // #############
 // Event handlers

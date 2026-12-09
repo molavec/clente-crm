@@ -24,7 +24,6 @@ type DealPatch = Partial<Record<DealField, string | null>> | { value: number } |
 // #############
 const tagsField = ref<{ add: () => void }>()
 const contactsOpen = ref(false)
-const tab = ref<'activity' | 'notes'>('activity')
 
 // #############
 // Carga de datos
@@ -181,7 +180,7 @@ const remove = async () => {
             <NuxtLink :to="`/companies/${deal.company.id}`" class="link link-hover">{{ deal.company.name }}</NuxtLink>
             <span class="opacity-50">·</span>
           </template>
-          <span class="badge badge-sm font-semibold" :style="stageBadgeStyle(stageColors(stages)[deal.stageId], deal.stage.outcome)">{{ deal.stage.name }}</span>
+          <DealStageBadge :stage="deal.stage" :stages="stages" />
         </template>
         <template #actions>
           <NuxtLink :to="boardLink" class="btn btn-sm btn-ghost">Ver el tablero</NuxtLink>
@@ -315,14 +314,7 @@ const remove = async () => {
         <!-- Principal: actividad y notas -->
         <section class="card bg-base-100">
           <div class="card-body">
-            <div role="tablist" class="tabs tabs-box tabs-sm self-start">
-              <button role="tab" class="tab" :class="{ 'tab-active': tab === 'activity' }" @click="tab = 'activity'">Actividad</button>
-              <button role="tab" class="tab" :class="{ 'tab-active': tab === 'notes' }" @click="tab = 'notes'">Notas</button>
-            </div>
-            <div class="mt-4">
-              <DealActivity v-if="tab === 'activity'" :key="deal.updatedAt" :deal-id="deal.id" />
-              <NotesPanel v-else resource="deals" :id="deal.id" />
-            </div>
+            <DealActivityTabs :deal="deal" />
           </div>
         </section>
       </div>

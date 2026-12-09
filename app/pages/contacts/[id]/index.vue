@@ -145,8 +145,8 @@ const remove = async () => {
         </template>
       </DetailHeader>
 
-      <div class="layout">
-        <div class="column">
+      <div class="detail-layout">
+        <div class="detail-column">
           <section class="card bg-base-100 shadow-sm">
             <div class="card-body">
               <dl class="fact-list">
@@ -241,9 +241,9 @@ const remove = async () => {
                 Sin deals.
                 <button class="link" @click="linkOpen = true">Vincular uno</button>
               </p>
-              <ul v-else class="items">
-                <li v-for="deal in contact.deals" :key="deal.id" class="item bg-base-200">
-                  <NuxtLink :to="`/deals/${deal.id}`" class="item-link">
+              <ul v-else class="detail-items">
+                <li v-for="deal in contact.deals" :key="deal.id" class="detail-item bg-base-200">
+                  <NuxtLink :to="`/deals/${deal.id}`" class="detail-item-link">
                     <span class="font-medium truncate">{{ deal.title }}</span>
                     <span class="badge badge-sm shrink-0" :class="stageBadgeClass(deal.stage.outcome)">{{ deal.stage.name }}</span>
                     <span class="font-mono text-sm ml-auto shrink-0">{{ formatMoney(deal.value) }}</span>
@@ -274,50 +274,3 @@ const remove = async () => {
     </template>
   </div>
 </template>
-
-<style scoped>
-.layout {
-  display: grid;
-  gap: 0.875rem;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 1024px) {
-  .layout {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
-  }
-}
-
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-}
-
-.items {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-field);
-}
-
-.item:hover {
-  background-color: var(--color-base-300);
-}
-
-.item-link {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-</style>

@@ -15,8 +15,6 @@ const { data: users } = useUsers()
 const props = defineProps<{ stages: BoardStage[] }>()
 const emit = defineEmits<{ open: [dealId: string] }>()
 
-defineSlots<{ toolbar?: () => unknown }>()
-
 // #############
 // Computed
 // #############
@@ -63,10 +61,6 @@ const columns = computed<TableColumn<DealRow>[]>(() => [
     clickable
     @row-click="(deal) => emit('open', deal.id)"
   >
-    <template #toolbar>
-      <slot name="toolbar" />
-    </template>
-
     <template #cell-title="{ row }">
       <span class="font-medium">{{ row.title }}</span>
     </template>
