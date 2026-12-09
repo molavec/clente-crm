@@ -1,4 +1,4 @@
-const GITHUB_URL = 'https://github.com/molavec/nuxt-crm'
+import { GITHUB_URL } from './app/utils/site'
 
 export default defineAppConfig({
   docus: {
@@ -6,8 +6,8 @@ export default defineAppConfig({
   },
   seo: {
     title: 'Nuxt CRM',
-    titleTemplate: '%s · nuxtcrm',
-    description: 'Un CRM simple y autoalojado, hecho con Nuxt.',
+    titleTemplate: '%s · Nuxt CRM',
+    description: 'El CRM Open Source hecho con Nuxt.',
   },
   header: {
     title: 'Nuxt CRM',
@@ -18,9 +18,6 @@ export default defineAppConfig({
     url: GITHUB_URL,
     branch: 'main',
     rootDir: 'landing',
-  },
-  socials: {
-    github: GITHUB_URL,
   },
   ui: {
     colors: {

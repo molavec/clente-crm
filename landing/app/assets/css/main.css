@@ -3,3 +3,50 @@
 @import "../../../../shared/theme/tokens.css";
 
 @source "../../../content/**/*";
+
+/*
+ * Tema de la app (crm-dark de app/assets/css/main.css del CRM) para las muestras de la landing.
+ * Las muestras usan siempre el modo oscuro de la app, como si fueran capturas.
+ */
+.crm {
+  --crm-base-100: #0a0f2c;
+  --crm-base-200: #020420;
+  --crm-base-300: #1c2442;
+  --crm-content: #f1f5f9;
+  --crm-muted: color-mix(in oklab, #f1f5f9 60%, transparent);
+  --crm-primary: #00dc82;
+  --crm-success: #00dc82;
+  --crm-error: #f87171;
+  --crm-radius-field: 0.5rem;
+  --crm-radius-box: 1rem;
+  --crm-glow: radial-gradient(28rem 10rem at 100% 0%, color-mix(in oklab, #00dc82 22%, transparent), transparent 70%), #0a0f2c;
+
+  color: var(--crm-content);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+/* Entrada suave al hacer scroll (ver LandingReveal) */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    opacity: 0;
+    transform: translateY(1.5rem);
+    transition: opacity 700ms ease, transform 700ms ease;
+  }
+
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Fondo azul noche de Nuxt en modo oscuro (en lugar del gris de la escala neutral) */
+.dark {
+  --ui-bg: #020420;
+  --ui-bg-muted: #0a0f2c;
+  --ui-bg-elevated: #0a0f2c;
+  --ui-bg-accented: #1c2442;
+  --ui-border: #1c2442;
+  --ui-border-muted: #141b38;
+  --ui-border-accented: #2a3456;
+}

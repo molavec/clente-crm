@@ -36,7 +36,7 @@ useSeoMeta({
     >
       <div class="flex items-center gap-3 mt-4 text-sm text-muted">
         <time :datetime="post.date">
-          {{ new Date(post.date).toLocaleDateString('es', { dateStyle: 'long' }) }}
+          {{ new Date(post.date).toLocaleDateString('es', { dateStyle: 'long', timeZone: 'UTC' }) }}
         </time>
         <UBadge v-for="tag in post.tags" :key="tag" :label="tag" variant="subtle" />
       </div>

@@ -2,6 +2,10 @@
 export default defineNuxtConfig({
   extends: ['docus'],
   css: ['~/assets/css/main.css'],
+  // Oscuro por defecto (toque Nuxt); el visitante puede cambiarlo
+  colorMode: {
+    preference: 'dark',
+  },
   app: {
     // En GitHub Pages de repositorio el sitio vive bajo /<repo>/.
     baseURL: process.env.NUXT_APP_BASE_URL || '/',

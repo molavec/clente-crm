@@ -1,13 +1,13 @@
 ---
-title: Presentamos nuxtcrm
+title: Presentamos Nuxt CRM
 description: Un CRM pequeño, rápido y autoalojado para equipos que no necesitan un monstruo.
 date: 2026-12-01
 tags: [Novedades]
 authors:
-  - name: Equipo nuxtcrm
+  - name: Equipo Nuxt CRM
 ---
 
-nuxtcrm nace de una idea simple: la mayoría de los equipos pequeños solo necesitan ver **qué oportunidades hay, en qué etapa están y qué toca hacer después**.
+Nuxt CRM nace de una idea simple: la mayoría de los equipos pequeños solo necesitan ver **qué oportunidades hay, en qué etapa están y qué toca hacer después**.
 
 ## Lo que trae
 
