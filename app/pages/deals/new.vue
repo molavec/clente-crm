@@ -1,5 +1,10 @@
 <script setup lang="ts">
 // #############
+// Imports
+// #############
+import type { DealFormValue } from '~/components/deal/DealForm.vue'
+
+// #############
 // Composables
 // #############
 useHead({ title: 'Nuevo deal' })
@@ -8,11 +13,9 @@ const route = useRoute()
 const toast = useToast()
 const deals = useDeals()
 
-// Desde un contacto llega ?contactId=<id>; desde el tablero, ?pipeline=<id> (y puede llegar ?stageId=<id>)
-const contactId = queryString(route.query.contactId)
-const stageId = queryString(route.query.stageId) ?? undefined
+// Desde el tablero llega ?pipeline=<id>: su primera etapa es la inicial
 const pipelineId = queryString(route.query.pipeline) ?? undefined
-const backTo = contactId ? `/contacts/${contactId}` : pipelineId ? boardPath(pipelineId) : '/deals'
+const backTo = pipelineId ? boardPath(pipelineId) : '/deals'
 
 // #############
 // Estado reactivo
@@ -29,16 +32,13 @@ const { data: pipelines } = await usePipelineList()
 // #############
 const crumbs = computed(() => {
   const pipeline = pipelines.value.find((p) => p.id === pipelineId)
-  return [{ label: pipeline?.name ?? 'Deals', to: backTo.startsWith('/deals') ? backTo : '/deals' }, { label: 'Nuevo deal' }]
+  return [{ label: pipeline?.name ?? 'Deals', to: backTo }, { label: 'Nuevo deal' }]
 })
 
 // #############
 // Event handlers
 // #############
-const create = async (value: {
-  title: string, value: number, stageId: string, contactMode: 'none' | 'existing' | 'new'
-  contactId: string | null, contactName: string, contactEmail: string, company: string
-}) => {
+const create = async (value: DealFormValue) => {
   saving.value = true
   try {
     const deal = await deals.create({
@@ -70,9 +70,7 @@ const create = async (value: {
     <div class="card bg-base-100 shadow-sm">
       <div class="card-body">
         <DealForm
-          :initial="{ contactId, stageId }"
           :pipeline-id="pipelineId"
-          allow-new-contact
           submit-label="Crear deal"
           :cancel-to="backTo"
           :saving="saving"

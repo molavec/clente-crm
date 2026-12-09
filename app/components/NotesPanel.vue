@@ -8,8 +8,9 @@ const notesApi = useNotes()
 // Props & emits
 // #############
 const props = defineProps<{
-  /** Endpoint de notas, p. ej. /api/contacts/<id>/notes (GET lista, POST crea). */
-  url: string
+  /** Dueño de las notas: recurso e id. */
+  resource: NoteResource
+  id: string
   /** Muestra de qué deal viene cada nota (útil en la vista de contacto). */
   showSource?: boolean
 }>()
@@ -24,7 +25,7 @@ const error = ref('')
 // #############
 // Carga de datos
 // #############
-const { data: notes, pending, error: loadError, refresh } = await useNoteList(() => props.url)
+const { data: notes, pending, error: loadError, refresh } = await useNoteList(() => props.resource, () => props.id)
 
 // #############
 // Event handlers
@@ -34,7 +35,7 @@ const addNote = async () => {
   saving.value = true
   error.value = ''
   try {
-    await notesApi.create(props.url, content.value)
+    await notesApi.create(props.resource, props.id, content.value)
     content.value = ''
     await refresh()
   } catch (e) {

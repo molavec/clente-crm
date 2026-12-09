@@ -10,7 +10,7 @@ export interface DealFormValue {
   stageId: string
   contactMode: ContactMode
   contactId: string | null
-  /** Solo en modo 'new' (alta de deal): contacto y empresa nuevos. */
+  /** Solo en modo 'new': contacto y empresa nuevos. */
   contactName: string
   contactEmail: string
   company: string
@@ -20,13 +20,10 @@ export interface DealFormValue {
 // Props & emits
 // #############
 const props = defineProps<{
-  initial?: Partial<DealFormValue>
-  /** Al editar no se ofrece crear un contacto nuevo. */
-  allowNewContact?: boolean
   saving?: boolean
   submitLabel: string
   cancelTo: string
-  /** Pipeline sugerido: su primera etapa es la inicial si no viene `initial.stageId`. */
+  /** Pipeline sugerido: su primera etapa es la inicial. */
   pipelineId?: string
 }>()
 const emit = defineEmits<{ submit: [value: DealFormValue] }>()
@@ -41,11 +38,11 @@ const [{ data: stages }, { data: contacts }, { data: pipelines }] = await Promis
 // Estado reactivo
 // #############
 const form = reactive<DealFormValue>({
-  title: props.initial?.title ?? '',
-  value: props.initial?.value ?? 0,
-  stageId: props.initial?.stageId ?? stages.value.find((s) => s.pipelineId === props.pipelineId)?.id ?? stages.value[0]?.id ?? '',
-  contactMode: props.initial?.contactMode ?? (props.initial?.contactId ? 'existing' : 'none'),
-  contactId: props.initial?.contactId ?? null,
+  title: '',
+  value: 0,
+  stageId: stages.value.find((s) => s.pipelineId === props.pipelineId)?.id ?? stages.value[0]?.id ?? '',
+  contactMode: 'none',
+  contactId: null,
   contactName: '',
   contactEmail: '',
   company: '',
@@ -94,7 +91,7 @@ const canSubmit = computed(() =>
       <div class="modes">
         <label class="mode"><input v-model="form.contactMode" type="radio" value="none" class="radio radio-sm"> Sin contacto</label>
         <label class="mode"><input v-model="form.contactMode" type="radio" value="existing" class="radio radio-sm"> Existente</label>
-        <label v-if="allowNewContact" class="mode"><input v-model="form.contactMode" type="radio" value="new" class="radio radio-sm"> Nuevo</label>
+        <label class="mode"><input v-model="form.contactMode" type="radio" value="new" class="radio radio-sm"> Nuevo</label>
       </div>
 
       <select v-if="form.contactMode === 'existing'" v-model="form.contactId" class="select w-full" required>

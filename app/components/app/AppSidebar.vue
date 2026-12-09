@@ -114,7 +114,6 @@ const handleNewPipeline = async () => {
   creating.value = true
   try {
     const pipeline = await pipelinesApi.create()
-    await refreshPipelineList()
     toast.success(`Pipeline "${pipeline.name}" creado con las etapas por defecto`)
     await navigateTo(`/pipelines/${pipeline.id}`)
   } catch (e) {

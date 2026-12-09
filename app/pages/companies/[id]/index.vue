@@ -7,6 +7,8 @@ const toast = useToast()
 const { confirm } = useConfirm()
 const companies = useCompanies()
 const contacts = useContacts()
+// refresh se declara en Carga de datos; la flecha lo lee recién al ejecutar una acción
+const { save, run } = useAction(() => refresh())
 
 // #############
 // Constantes
@@ -45,14 +47,8 @@ const since = computed(() => company.value ? formatMonthYear(company.value.creat
 // Guarda campos desde la edición en línea; relanza el error para que el campo siga abierto
 const saveFields = async (body: CompanyPatch) => {
   if (!company.value) return
-  try {
-    await companies.update(company.value.id, body)
-    await refresh()
-    toast.success('Empresa actualizada')
-  } catch (e) {
-    toast.error(getErrorMessage(e, 'No se pudo guardar'))
-    throw e
-  }
+  const id = company.value.id
+  await save(() => companies.update(id, body), 'Empresa actualizada')
 }
 
 const saveField = (field: CompanyField, value: string | null) => saveFields({ [field]: value })
@@ -70,13 +66,7 @@ const unlink = async (contact: { id: string, name: string }) => {
     confirmLabel: 'Desvincular',
   })
   if (!ok) return
-  try {
-    await contacts.update(contact.id, { companyId: null })
-    await refresh()
-    toast.success(`${contact.name} desvinculado`)
-  } catch (e) {
-    toast.error(getErrorMessage(e, 'No se pudo desvincular el contacto'))
-  }
+  await run(() => contacts.update(contact.id, { companyId: null }), `${contact.name} desvinculado`, 'No se pudo desvincular el contacto')
 }
 
 const remove = async () => {
@@ -244,7 +234,7 @@ const remove = async () => {
 
         <section class="card bg-base-100 shadow-sm">
           <div class="card-body">
-            <NotesPanel :url="`/api/companies/${company.id}/notes`" />
+            <NotesPanel resource="companies" :id="company.id" />
           </div>
         </section>
       </div>

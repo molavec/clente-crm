@@ -18,6 +18,8 @@ const route = useRoute()
 const toast = useToast()
 const { confirm } = useConfirm()
 const pipelinesApi = usePipelines()
+// Ejecuta, recarga el pipeline y avisa (refresh se declara en Carga de datos; se lee al ejecutar)
+const { busy, run } = useAction(() => refresh())
 
 // #############
 // Constantes
@@ -27,7 +29,6 @@ const OUTCOME_LABEL = { won: 'Cierre · ganado', lost: 'Cierre · perdido' } as 
 // #############
 // Estado reactivo
 // #############
-const busy = ref(false)
 // Copia editable de las etapas abiertas: VueDraggable la reordena en el lugar
 const openStages = ref<PipelineStage[]>([])
 
@@ -59,22 +60,6 @@ watch(() => pipeline.value?.stages, (stages) => {
 // #############
 // Funciones
 // #############
-/** Ejecuta una acción, recarga la vista y avisa; con `rethrow` el error vuelve al InlineField para que siga abierto. */
-const run = async (action: () => Promise<unknown>, ok: string, fail: string, rethrow = false) => {
-  if (busy.value) return
-  busy.value = true
-  try {
-    await action()
-    await refresh()
-    toast.success(ok)
-  } catch (e) {
-    toast.error(getErrorMessage(e, fail))
-    if (rethrow) throw e
-  } finally {
-    busy.value = false
-  }
-}
-
 /** Motivo por el que una etapa no se puede eliminar (null si se puede). */
 const lockReason = (stage: PipelineStage) => {
   if (stage.outcome) return 'Las etapas de cierre no se eliminan'
@@ -89,20 +74,17 @@ const lockReason = (stage: PipelineStage) => {
 const saveName = (name: string | null) => {
   if (!pipeline.value || !name) return Promise.resolve()
   const id = pipeline.value.id
-  return run(async () => {
-    await pipelinesApi.update(id, { name })
-    await refreshPipelineList()
-  }, 'Pipeline renombrado', 'No se pudo renombrar', true)
+  return run(() => pipelinesApi.update(id, { name }), 'Pipeline renombrado', 'No se pudo renombrar', { rethrow: true })
 }
 
 const saveStageProbability = (stage: PipelineStage, value: string | null) => {
   if (value === null || value === '') return Promise.resolve()
-  return run(() => pipelinesApi.updateStage(stage.id, { probability: Number(value) }), 'Probabilidad actualizada', 'No se pudo guardar', true)
+  return run(() => pipelinesApi.updateStage(stage.id, { probability: Number(value) }), 'Probabilidad actualizada', 'No se pudo guardar', { rethrow: true })
 }
 
 const saveStageName = (stage: PipelineStage, name: string | null) => {
   if (!name) return Promise.resolve()
-  return run(() => pipelinesApi.updateStage(stage.id, { name }), 'Etapa actualizada', 'No se pudo guardar', true)
+  return run(() => pipelinesApi.updateStage(stage.id, { name }), 'Etapa actualizada', 'No se pudo guardar', { rethrow: true })
 }
 
 // Al soltar: guarda el nuevo orden; si falla, la recarga del pipeline vuelve al orden real
@@ -144,7 +126,6 @@ const removePipeline = async () => {
   if (!ok) return
   try {
     await pipelinesApi.remove(id)
-    await refreshPipelineList()
     toast.success(`Pipeline "${name}" eliminado`)
     await navigateTo('/deals')
   } catch (e) {

@@ -1,10 +1,16 @@
-// Notas de un deal, contacto o empresa. El endpoint es, p. ej., /api/contacts/<id>/notes.
+// Notas de un deal, contacto o empresa (/api/<recurso>/<id>/notes).
 
-/** Notas de un endpoint, de la más nueva a la más antigua. */
-export const useNoteList = (url: MaybeRefOrGetter<string>) =>
-  useFetch<Note[]>(() => toValue(url), { default: () => [] })
+/** Recurso dueño de las notas, como aparece en la URL de la API. */
+export type NoteResource = 'deals' | 'contacts' | 'companies'
+
+const notesUrl = (resource: NoteResource, id: string) => `/api/${resource}/${id}/notes`
+
+/** Notas de un deal, contacto o empresa, de la más nueva a la más antigua. */
+export const useNoteList = (resource: MaybeRefOrGetter<NoteResource>, id: MaybeRefOrGetter<string>) =>
+  useFetch<Note[]>(() => notesUrl(toValue(resource), toValue(id)), { default: () => [] })
 
 /** Acciones sobre notas. */
 export const useNotes = () => ({
-  create: (url: string, content: string) => $fetch(url, { method: 'POST', body: { content } }),
+  create: (resource: NoteResource, id: string, content: string) =>
+    $fetch(notesUrl(resource, id), { method: 'POST', body: { content } }),
 })

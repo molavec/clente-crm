@@ -82,6 +82,17 @@ const positionBetween = (prev?: number, next?: number) => {
   return POSITION_GAP
 }
 
+/**
+ * Actualización optimista del deal (el padre persiste y revierte si falla).
+ * Si hereda la probabilidad, toma la de la etapa nueva.
+ */
+const applyMove = (deal: BoardDeal, stage: BoardStage, position: number) => {
+  deal.position = position
+  if (deal.probabilityInherited) deal.probability = stage.probability
+  deal.stageId = stage.id
+  emit('move', { deal, stageId: stage.id, position })
+}
+
 // #############
 // Event handlers
 // #############
@@ -96,13 +107,7 @@ const handleDrop = (evt: SortableEvent, stage: BoardStage) => {
   const deal = stage.deals[index]
   if (!deal) return
 
-  const position = positionBetween(stage.deals[index - 1]?.position, stage.deals[index + 1]?.position)
-
-  // Actualización optimista; el padre persiste y revierte si falla
-  deal.position = position
-  if (deal.probabilityInherited) deal.probability = stage.probability
-  deal.stageId = stage.id
-  emit('move', { deal, stageId: stage.id, position })
+  applyMove(deal, stage, positionBetween(stage.deals[index - 1]?.position, stage.deals[index + 1]?.position))
 }
 
 /** Soltar sobre una franja contraída deja el deal al final de esa etapa. */
@@ -112,12 +117,8 @@ const handleStripDrop = (stage: BoardStage) => {
   if (!deal) return
 
   const position = positionBetween(stage.deals.at(-1)?.position, undefined)
-  deal.position = position
-  // Si hereda la probabilidad, toma la de la etapa nueva
-  if (deal.probabilityInherited) deal.probability = stage.probability
-  deal.stageId = stage.id
   stage.deals.push(deal)
-  emit('move', { deal, stageId: stage.id, position })
+  applyMove(deal, stage, position)
 }
 
 const handleToggle = (stage: BoardStage) => {

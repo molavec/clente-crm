@@ -8,8 +8,12 @@
 // #############
 // Composables
 // #############
-const toast = useToast()
 const deals = useDeals()
+// Tras mover: recarga el deal y avisa al tablero (refresh y emit se declaran más abajo; se leen al ejecutar)
+const { busy: moving, run: runMove } = useAction(async () => {
+  await refresh()
+  emit('changed')
+})
 
 // #############
 // Props & emits
@@ -25,7 +29,6 @@ const emit = defineEmits<{ close: [], changed: [] }>()
 // Estado reactivo
 // #############
 const tab = ref<'activity' | 'notes'>('activity')
-const moving = ref(false)
 // "Abrir deal": id de la ficha a abrir cuando el panel termine de salir
 const pendingOpen = ref<string | null>(null)
 
@@ -59,19 +62,10 @@ watch(() => props.dealId, (id) => {
 // #############
 // Event handlers
 // #############
-const moveTo = async (stage: Stage) => {
-  if (!deal.value || moving.value || stage.id === deal.value.stageId) return
-  moving.value = true
-  try {
-    await deals.move(deal.value.id, stage.id)
-    await refresh()
-    emit('changed')
-    toast.success(`Movido a ${stage.name}`)
-  } catch (e) {
-    toast.error(getErrorMessage(e, 'No se pudo mover el deal'))
-  } finally {
-    moving.value = false
-  }
+const moveTo = (stage: Stage) => {
+  if (!deal.value || stage.id === deal.value.stageId) return
+  const id = deal.value.id
+  runMove(() => deals.move(id, stage.id), `Movido a ${stage.name}`, 'No se pudo mover el deal')
 }
 
 // "Abrir deal": primero se cierra el panel y, cuando terminó de salir, se navega a la ficha
@@ -195,7 +189,7 @@ const handleAfterLeave = () => {
           <div class="mt-3">
             <!-- :key fuerza recargar al cambiar de deal o de etapa -->
             <DealActivity v-if="tab === 'activity'" :key="`${deal.id}-${deal.updatedAt}`" :deal-id="deal.id" />
-            <NotesPanel v-else :key="deal.id" :url="`/api/deals/${deal.id}/notes`" />
+            <NotesPanel v-else :key="deal.id" resource="deals" :id="deal.id" />
           </div>
         </section>
       </template>

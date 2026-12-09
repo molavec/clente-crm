@@ -1,6 +1,6 @@
 // Pipelines (embudos) y sus etapas: listado, configuración y acciones.
 
-/** Clave del listado: el menú lateral la comparte; tras crear o renombrar se recarga con refreshPipelineList(). */
+/** Clave del listado: el menú lateral la comparte; las acciones de usePipelines y useDeals lo recargan. */
 const PIPELINES_KEY = 'pipelines'
 
 /** Pipelines en orden (menú lateral, tablero, selectores). */
@@ -14,12 +14,19 @@ export const refreshPipelineList = () => refreshNuxtData(PIPELINES_KEY)
 export const usePipeline = (id: MaybeRefOrGetter<string>) =>
   useFetch<PipelineDetail>(() => `/api/pipelines/${toValue(id)}`)
 
+/** Crear, renombrar o borrar un pipeline cambia el menú lateral: lo recarga antes de terminar. */
+const withListRefresh = async <T>(request: Promise<T>) => {
+  const result = await request
+  await refreshPipelineList()
+  return result
+}
+
 /** Acciones sobre pipelines y sus etapas. */
 export const usePipelines = () => ({
   /** Sin nombre: "Nuevo pipeline" (numerado si se repite), con las etapas por defecto. */
-  create: (name?: string) => $fetch<PipelineDetail>('/api/pipelines', { method: 'POST', body: { name } }),
-  update: (id: string, body: { name: string }) => $fetch(`/api/pipelines/${id}` as string, { method: 'PATCH', body }),
-  remove: (id: string) => $fetch(`/api/pipelines/${id}` as string, { method: 'DELETE' }),
+  create: (name?: string) => withListRefresh($fetch<PipelineDetail>('/api/pipelines', { method: 'POST', body: { name } })),
+  update: (id: string, body: { name: string }) => withListRefresh($fetch(`/api/pipelines/${id}` as string, { method: 'PATCH', body })),
+  remove: (id: string) => withListRefresh($fetch(`/api/pipelines/${id}` as string, { method: 'DELETE' })),
   addStage: (pipelineId: string, body: { name: string }) =>
     $fetch<PipelineDetail>(`/api/pipelines/${pipelineId}/stages`, { method: 'POST', body }),
   /** Orden de las etapas abiertas (las de cierre quedan al final). */

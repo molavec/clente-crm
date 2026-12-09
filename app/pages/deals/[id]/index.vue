@@ -6,6 +6,10 @@ const route = useRoute()
 const toast = useToast()
 const { confirm } = useConfirm()
 const deals = useDeals()
+// refresh se declara en Carga de datos; la flecha lo lee recién al ejecutar una acción
+const { save } = useAction(() => refresh())
+const { busy: contactBusy, run: contactAction } = useAction(() => refresh())
+const { busy: moving, run: runMove } = useAction(() => refresh())
 
 // #############
 // Constantes
@@ -20,9 +24,7 @@ type DealPatch = Partial<Record<DealField, string | null>> | { value: number } |
 // #############
 const tagsField = ref<{ add: () => void }>()
 const contactsOpen = ref(false)
-const contactBusy = ref(false)
 const tab = ref<'activity' | 'notes'>('activity')
-const moving = ref(false)
 
 // #############
 // Carga de datos
@@ -68,34 +70,14 @@ const lostStage = computed(() => stages.value.find((s) => s.outcome === 'lost'))
 // Guarda campos desde la edición en línea; relanza el error para que el campo siga abierto
 const saveFields = async (body: DealPatch) => {
   if (!deal.value) return
-  try {
-    await deals.update(deal.value.id, body)
-    await refresh()
-    toast.success('Deal actualizado')
-  } catch (e) {
-    toast.error(getErrorMessage(e, 'No se pudo guardar'))
-    throw e
-  }
+  const id = deal.value.id
+  await save(() => deals.update(id, body), 'Deal actualizado')
 }
 
 const saveField = (field: DealField, value: string | null) => saveFields({ [field]: value })
 // Los campos numéricos llegan como texto desde InlineField
 const saveValue = (v: string | null) => saveFields({ value: v ? Number(v) : 0 })
 const saveProbability = (v: string | null) => saveFields({ probability: v ? Number(v) : null })
-
-const contactAction = async (run: () => Promise<unknown>, ok: string, fail: string) => {
-  if (contactBusy.value) return
-  contactBusy.value = true
-  try {
-    await run()
-    await refresh()
-    toast.success(ok)
-  } catch (e) {
-    toast.error(getErrorMessage(e, fail))
-  } finally {
-    contactBusy.value = false
-  }
-}
 
 // #############
 // Event handlers
@@ -120,18 +102,10 @@ const removeContact = async (c: DealContact) => {
   contactAction(() => deals.removeContact(dealId, c.id), `${c.name} quitado del deal`, 'No se pudo quitar el contacto')
 }
 
-const moveTo = async (stage: Stage) => {
-  if (!deal.value || moving.value || stage.id === deal.value.stageId) return
-  moving.value = true
-  try {
-    await deals.move(deal.value.id, stage.id)
-    await refresh()
-    toast.success(`Movido a ${stage.name}`)
-  } catch (e) {
-    toast.error(getErrorMessage(e, 'No se pudo mover el deal'))
-  } finally {
-    moving.value = false
-  }
+const moveTo = (stage: Stage) => {
+  if (!deal.value || stage.id === deal.value.stageId) return
+  const id = deal.value.id
+  runMove(() => deals.move(id, stage.id), `Movido a ${stage.name}`, 'No se pudo mover el deal')
 }
 
 const remove = async () => {
@@ -347,7 +321,7 @@ const remove = async () => {
             </div>
             <div class="mt-4">
               <DealActivity v-if="tab === 'activity'" :key="deal.updatedAt" :deal-id="deal.id" />
-              <NotesPanel v-else :url="`/api/deals/${deal.id}/notes`" />
+              <NotesPanel v-else resource="deals" :id="deal.id" />
             </div>
           </div>
         </section>

@@ -9,13 +9,9 @@ import type { ContactFormValue } from '~/components/contact/ContactForm.vue'
 // #############
 useHead({ title: 'Nuevo contacto' })
 
-const route = useRoute()
 const toast = useToast()
 const contacts = useContacts()
 
-// Desde la página de una empresa llega ?companyId=<id> para precargarla
-const companyId = queryString(route.query.companyId)
-const backTo = companyId ? `/companies/${companyId}` : '/contacts'
 
 // #############
 // Estado reactivo
@@ -46,9 +42,8 @@ const create = async (value: ContactFormValue) => {
     <div class="card bg-base-100 shadow-sm">
       <div class="card-body">
         <ContactForm
-          :initial="{ companyId }"
           submit-label="Crear contacto"
-          :cancel-to="backTo"
+          cancel-to="/contacts"
           :saving="saving"
           @submit="create"
         />

@@ -11,8 +11,7 @@ export interface CompanyFormValue {
 // #############
 // Props & emits
 // #############
-const props = defineProps<{
-  initial?: Partial<CompanyFormValue>
+defineProps<{
   saving?: boolean
   submitLabel: string
   cancelTo: string
@@ -23,9 +22,9 @@ const emit = defineEmits<{ submit: [value: CompanyFormValue] }>()
 // Estado reactivo
 // #############
 const form = reactive<CompanyFormValue>({
-  name: props.initial?.name ?? '',
-  website: props.initial?.website ?? '',
-  industry: props.initial?.industry ?? '',
+  name: '',
+  website: '',
+  industry: '',
 })
 </script>
 

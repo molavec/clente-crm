@@ -7,6 +7,8 @@ const toast = useToast()
 const { confirm } = useConfirm()
 const contacts = useContacts()
 const deals = useDeals()
+// refresh se declara en Carga de datos; la flecha lo lee recién al ejecutar una acción
+const { save, run } = useAction(() => refresh())
 
 // #############
 // Constantes
@@ -45,14 +47,8 @@ const since = computed(() => contact.value ? formatMonthYear(contact.value.creat
 // Guarda campos desde la edición en línea; relanza el error para que el campo siga abierto
 const saveFields = async (body: ContactPatch) => {
   if (!contact.value) return
-  try {
-    await contacts.update(contact.value.id, body)
-    await refresh()
-    toast.success('Contacto actualizado')
-  } catch (e) {
-    toast.error(getErrorMessage(e, 'No se pudo guardar'))
-    throw e
-  }
+  const id = contact.value.id
+  await save(() => contacts.update(id, body), 'Contacto actualizado')
 }
 
 const saveField = (field: ContactField, value: string | null) => saveFields({ [field]: value })
@@ -75,13 +71,8 @@ const unlink = async (deal: { id: string, title: string }) => {
     confirmLabel: 'Desvincular',
   })
   if (!ok) return
-  try {
-    await deals.removeContact(deal.id, contact.value.id)
-    await refresh()
-    toast.success(`"${deal.title}" desvinculado`)
-  } catch (e) {
-    toast.error(getErrorMessage(e, 'No se pudo desvincular el deal'))
-  }
+  const contactId = contact.value.id
+  await run(() => deals.removeContact(deal.id, contactId), `"${deal.title}" desvinculado`, 'No se pudo desvincular el deal')
 }
 
 const remove = async () => {
@@ -267,7 +258,7 @@ const remove = async () => {
         <section class="card bg-base-100 shadow-sm">
           <div class="card-body">
             <p class="text-xs opacity-60 -mb-1">Incluye las notas de los deals de este contacto.</p>
-            <NotesPanel :url="`/api/contacts/${contact.id}/notes`" show-source />
+            <NotesPanel resource="contacts" :id="contact.id" show-source />
           </div>
         </section>
       </div>

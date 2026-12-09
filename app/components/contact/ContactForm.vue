@@ -13,8 +13,7 @@ export interface ContactFormValue {
 // #############
 // Props & emits
 // #############
-const props = defineProps<{
-  initial?: Partial<ContactFormValue>
+defineProps<{
   saving?: boolean
   submitLabel: string
   cancelTo: string
@@ -25,11 +24,11 @@ const emit = defineEmits<{ submit: [value: ContactFormValue] }>()
 // Estado reactivo
 // #############
 // Se escribe el nombre completo: la primera palabra es el nombre y el resto los apellidos
-const fullNameDraft = ref(props.initial?.firstName ? fullName({ firstName: props.initial.firstName, lastName: props.initial.lastName ?? null }) : '')
+const fullNameDraft = ref('')
 const form = reactive({
-  emails: props.initial?.emails?.map((v) => ({ ...v })) ?? [{ value: '', label: DEFAULT_LABEL.email }],
-  phones: props.initial?.phones?.map((v) => ({ ...v })) ?? [{ value: '', label: DEFAULT_LABEL.phone }],
-  companyId: props.initial?.companyId ?? null,
+  emails: [{ value: '', label: DEFAULT_LABEL.email }],
+  phones: [{ value: '', label: DEFAULT_LABEL.phone }],
+  companyId: null as string | null,
 })
 
 // #############

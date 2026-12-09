@@ -1,5 +1,10 @@
 <script setup lang="ts">
 // #############
+// Imports
+// #############
+import type { CompanyFormValue } from '~/components/company/CompanyForm.vue'
+
+// #############
 // Composables
 // #############
 useHead({ title: 'Nueva empresa' })
@@ -15,10 +20,10 @@ const saving = ref(false)
 // #############
 // Event handlers
 // #############
-const create = async (value: { name: string, website: string, industry: string }) => {
+const create = async (value: CompanyFormValue) => {
   saving.value = true
   try {
-    const company = await companies.create(value)
+    const company = await companies.create({ ...value })
     toast.success(`Empresa "${company.name}" creada`)
     await navigateTo(`/companies/${company.id}`)
   } catch (e) {
