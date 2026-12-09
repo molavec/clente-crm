@@ -57,7 +57,7 @@ El punto fuerte de esta arquitectura es que **Nitro centraliza la lógica de neg
 ### Decisiones Técnicas Clave
 * **Indexación Fraccionaria:** Al mover una tarjeta entre dos elementos con posiciones $P_1$ y $P_2$, la nueva posición se calcula como $\frac{P_1 + P_2}{2}$. Esto garantiza que cada movimiento requiera un único `UPDATE` en PostgreSQL.
 * **Optimistic UI:** El estado reactivo en Vue se actualiza inmediatamente al soltar una tarjeta antes de confirmar la petición `PATCH` al servidor.
-* **Autenticación Unificada:** Uso de `runtimeConfig` y del `middleware` de `defineMcpHandler` en `server/mcp/index.ts` para validar headers `Authorization: Bearer <TOKEN>`.
+* **Autenticación:** `/mcp` valida `Authorization: Bearer <TOKEN>` en el `middleware` de `defineMcpHandler` (`server/mcp/index.ts`): la clave fija `MCP_API_KEY` y, con login activo, tokens OAuth o claves personales. Ver Fase 5.
 
 ---
 
@@ -95,7 +95,9 @@ nuxtcrm/
 │   │   └── migrations/                # Migraciones generadas por drizzle-kit (0000–0011)
 │   ├── utils/
 │   │   ├── db.ts                      # useDb(): conexión perezosa desde runtimeConfig
-│   │   ├── users.ts                   # getCurrentUser() / getMcpAgentUser()
+│   │   ├── users.ts                   # getCurrentUser(event) / getMcpUser() (único punto que resuelve al usuario)
+│   │   ├── auth.service.ts            # Login: email/contraseña, Google, sesión
+│   │   ├── oauth.service.ts           # OAuth 2.1 para clientes MCP y claves personales
 │   │   ├── validation.ts              # Esquemas Zod compartidos (REST + MCP) y readBodyAs/routeParamsAs/queryAs
 │   │   └── crm.service.ts             # Lógica de negocio (REST + MCP)
 │   ├── api/                           # board, stages, users, pipelines, deals, contacts, companies
@@ -119,14 +121,15 @@ Cada fase deja algo funcionando y verificable antes de pasar a la siguiente. Est
 | Fase | Objetivo | Entregable verificable | Estado |
 |------|----------|------------------------|--------|
 | 0 | Entorno local | `pnpm db:up` deja PostgreSQL sano | ✅ |
-| 1 | Base de datos | Tablas creadas + etapas sembradas | ✅ Migraciones `0000`–`0014` aplicadas |
+| 1 | Base de datos | Tablas creadas + etapas sembradas | ✅ Migraciones `0000`–`0016` aplicadas |
 | 2 | Lógica de negocio + API REST | `curl /api/board` devuelve etapas con deals | ✅ Probada con datos reales |
 | 3 | Interfaz (Kanban + Lista) | Arrastrar una tarjeta persiste tras recargar | ✅ Mover deals persiste (falta una prueba formal del arrastre en navegador) |
 | 4 | Capa MCP | Un cliente MCP crea un lead y busca empresas con token | ✅ `create-lead` probado: el deal aparece en el tablero |
 | — | Iteraciones: Notas, Vistas y CRUD, Contactos y empresas, Deal y varios contactos, Componentes, Pipelines, Sidebar y listados, Probabilidad por etapa, Simplificación | Ver abajo | ✅ |
 | — | Configuración general | Cambiar moneda en `/settings/regional` cambia los montos tras recargar | ✅ Migración `0015_settings` |
-| 5 | Endurecimiento | Auth REST, tests, CI, Dockerfile | ⬜ **Siguiente** |
-| 6 | Iteraciones de producto | Ver Roadmap (sección 6) | 🟡 Parcial: drawer de detalle y recurso `pipeline-stages` hechos |
+| 5 | Autenticación | Login web opcional (email y Google) + OAuth 2.1 para clientes MCP | ✅ Migración `0016_auth`; flujo OAuth completo probado |
+| 6 | Endurecimiento | Tests, CI, Dockerfile | ⬜ **Siguiente** |
+| 7 | Iteraciones de producto | Ver Roadmap (sección 6) | 🟡 Parcial: drawer de detalle y recurso `pipeline-stages` hechos |
 
 ---
 
@@ -612,9 +615,38 @@ Retrospectiva antes de la Fase 5 (revisión de reuso, simplificación, eficienci
 
 ---
 
-### Fase 5: Endurecimiento ⬜
+### Fase 5: Autenticación ✅
 
-- [ ] Autenticación para la API REST y la UI (hoy cualquiera puede mover deals). La tabla `users` ya existe: el login solo reemplaza la implementación de `getCurrentUser()` en `server/utils/users.ts`.
+Login **opcional**: sin `NUXT_PUBLIC_LOGIN_ENABLED=true` la app sigue siendo de un solo usuario (`DEFAULT_USER_EMAIL`) y `/mcp` usa la clave fija, como antes. Basado en la solución de teamspaces (nuxt-auth-utils + servidor OAuth propio), con hashes, canje atómico y refresh tokens.
+
+#### 5A: Login web
+- `nuxt-auth-utils`: sesión en cookie sellada con `NUXT_APP_SECRET` (30 días), `hashPassword`/`verifyPassword` (scrypt) y Google (`NUXT_OAUTH_GOOGLE_CLIENT_ID/SECRET`; el botón aparece solo si están).
+- `users` (migración `0016_auth`): `passwordHash`, `googleSub` (único: Google se enlaza por `sub`, no solo por email), `disabledAt`, `lastLoginAt`.
+- `getCurrentUser(event)` (`server/utils/users.ts`): sin login, el usuario por defecto; con login, el de la sesión si sigue activo (si no, borra la sesión y 401). Se resuelve una vez por petición.
+- `server/middleware/auth.ts`: con login, toda `/api/**` pide sesión salvo `/api/auth/**`, `/api/_auth/**` (nuxt-auth-utils) y `/api/oauth/{register,token}`.
+- Registro solo para `NUXT_LOGIN_ALLOWED_EMAILS` (`@dominio.cl` o emails). Google entra a cuentas existentes (las enlaza) y crea cuentas nuevas solo si el email está permitido. El seed pone `DEFAULT_USER_PASSWORD` al usuario por defecto si no tiene contraseña.
+- Rutas: `POST /api/auth/{login,signup}`, `GET /api/auth/options`, `GET /auth/google`; salir con `DELETE /api/_auth/session` (`useUserSession().clear()`).
+- UI: `app/middleware/auth.global.ts` (a `/login?redirect=…`), layout `auth`, páginas `/login` y `/signup`, menú **Cuenta** en el riel (nombre, email, cerrar sesión). Tras entrar o salir se recarga la app (`reloadNuxtApp`) para no dejar cachés de otro usuario.
+
+#### 5B: OAuth 2.1 para clientes MCP
+- Tablas `oauth_clients`, `oauth_codes` y `api_tokens` (tokens, códigos y secretos solo como hash sha256).
+- `server/utils/oauth.service.ts`: registro dinámico (RFC 7591), PKCE S256, URIs de vuelta exactas (o loopback con cualquier puerto, RFC 8252), canje atómico del código (`UPDATE … WHERE used_at IS NULL RETURNING`), `resource` (RFC 8707), access token de 1 día y refresh token rotativo de 90 días, claves personales sin vencimiento.
+- Metadatos: `/.well-known/oauth-authorization-server` y `/.well-known/oauth-protected-resource` (también con `/mcp` al final). Se quitan los 404 que registra `@nuxtjs/mcp-toolkit` en esas rutas (hook `nitro:config` en `nuxt.config.ts`).
+- Endpoints: `POST /api/oauth/register`, `GET/POST /api/oauth/authorize` (con sesión), `POST /api/oauth/token` (formulario o JSON; Basic o `client_secret_post`). Consentimiento en `/oauth/authorize`.
+- `/mcp`: con login acepta tokens OAuth y claves personales (a nombre de su dueño, en `event.context.mcpUser`) y la clave fija si está configurada (a nombre de "Agente MCP"); sin token, 401 con `WWW-Authenticate: Bearer resource_metadata=…`. CORS para clientes de navegador (`server/middleware/cors.ts`).
+- Las herramientas leen al usuario con `getMcpUser()` (`useEvent()`, `nitro.experimental.asyncContext`): `add-note` firma con él y `create-lead` lo deja como responsable.
+- Configuración → **Agentes IA (MCP)**: URL del servidor, conexiones (OAuth y claves) con último uso, revocar y crear clave personal (se muestra una vez).
+
+#### Verificación
+- Sin login: páginas 200, `/mcp` con `MCP_API_KEY`, `/login` redirige al inicio, metadatos OAuth 404.
+- Con login (build de producción): `/api/board` 401 sin sesión; signup fuera de la lista 403; login, logout y usuario desactivado; hash del seed compatible con el login.
+- Flujo OAuth completo: metadatos → registro → consentimiento → canje con PKCE (verifier malo y reuso del código: `invalid_grant`) → `tools/list` → refresh (el token viejo deja de valer) → `add-note` firmada por la persona → revocar → 401.
+- Pendiente: probar con un cliente real (`claude mcp add --transport http nuxtcrm <origen>/mcp`) y con credenciales de Google.
+
+---
+
+### Fase 6: Endurecimiento ⬜
+
 - [ ] Tests del servicio contra una base de prueba (servicio `postgres-test` en el compose).
 - [ ] ESLint + CI.
 - [ ] Renumerado de posiciones cuando la diferencia entre vecinas sea muy pequeña (límite de precisión de la indexación fraccionaria).
@@ -623,7 +655,7 @@ Retrospectiva antes de la Fase 5 (revisión de reuso, simplificación, eficienci
 
 ---
 
-## 6. Roadmap de Próximas Iteraciones (Fase 6)
+## 6. Roadmap de Próximas Iteraciones (Fase 7)
 
 - [x] **Drawer de Detalle:** panel lateral (`DealDrawer`) con datos, etapas, contactos, actividad y notas. La creación se hace en `/deals/new` y la edición en la ficha del deal.
 - [ ] **Ampliación de Tools MCP:**

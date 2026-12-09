@@ -114,7 +114,9 @@ pnpm db:studio      # explorador de la base de datos
 ## Reglas
 
 - No versionar `.env`; las variables nuevas se documentan en `.env.example`.
-- El usuario que realiza una acción se obtiene **solo** con `getCurrentUser()` (y `getMcpAgentUser()` en herramientas MCP), de `server/utils/users.ts`. No buscar usuarios por email en otros lugares: al agregar login, ese es el único punto que cambia.
+- El usuario que realiza una acción se obtiene **solo** con `getCurrentUser(event)` (y `getMcpUser()` en herramientas MCP), de `server/utils/users.ts`. No buscar usuarios por email ni leer la sesión en otros lugares: `getCurrentUser` resuelve el modo sin login (usuario por defecto) y el con login (sesión), y responde 401 si no hay usuario.
+- Login opcional (`NUXT_PUBLIC_LOGIN_ENABLED`): con él, `server/middleware/auth.ts` exige sesión en toda `/api/**` salvo `/api/auth/**` y los endpoints OAuth públicos. Una ruta pública nueva se agrega a su lista `PUBLIC_API`, y una página pública a `PUBLIC_PAGES` de `app/middleware/auth.global.ts`.
+- Tokens, códigos y secretos OAuth se guardan solo como hash (`hashToken`) y se comparan con `safeEqual` (`server/utils/oauth.service.ts`).
 - `useFetch` devuelve datos con reactividad superficial (`deep: false` por defecto en Nuxt 4). Si el componente modifica esos datos por dentro (p. ej. drag & drop), usar `deep: true`.
 - En las rutas de `server/api/`, validar con `readBodyAs(event, schema)` y `routeParamsAs(event, schema)` (`server/utils/validation.ts`), no con `readValidatedBody` / `getValidatedRouterParams` de h3: estos re-envuelven el error como "Validation Error" y el mensaje legible se pierde.
 - Los cambios de esquema se hacen en `server/database/schema.ts` y se aplican con `db:generate` + `db:migrate` (no mezclar con `db:push`).
