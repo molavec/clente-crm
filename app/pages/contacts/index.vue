@@ -26,16 +26,16 @@ const COLUMNS: TableColumn<ContactRow>[] = [
 // Carga de datos
 // #############
 const { data: contacts, error } = await useContactList()
-const { search, rules, activeView, activeRules, ctx, dirty, filtering, resetRules } = await useListFilters('contacts')
+// Búsqueda por palabras, sin importar mayúsculas, tildes ni orden ("perez jose" → José Pérez)
+const { search, rules, activeView, activeRules, dirty, filtering, filter, resetRules } = await useListFilters(
+  'contacts',
+  (c) => [c.name, ...c.emails.map((e) => e.value), ...c.phones.map((p) => p.value), c.company?.name],
+)
 
 // #############
 // Computed
 // #############
-const filtered = computed(() => {
-  // Búsqueda por palabras, sin importar mayúsculas, tildes ni orden ("perez jose" → José Pérez)
-  return filterRows(contacts.value, activeRules.value, CONTACT_FILTER_FIELDS, ctx.value)
-    .filter((c) => matchesSearch(search.value, [c.name, ...c.emails.map((e) => e.value), ...c.phones.map((p) => p.value), c.company?.name]))
-})
+const filtered = computed(() => filter(contacts.value))
 </script>
 
 <template>

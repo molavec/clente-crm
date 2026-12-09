@@ -28,15 +28,15 @@ const COLUMNS: TableColumn<CompanyRow>[] = [
 // Carga de datos
 // #############
 const { data: companies, error } = await useCompanyList()
-const { search, rules, activeView, activeRules, ctx, dirty, filtering, resetRules } = await useListFilters('companies')
+const { search, rules, activeView, activeRules, dirty, filtering, filter, resetRules } = await useListFilters(
+  'companies',
+  (c) => [c.name, c.industry, c.website],
+)
 
 // #############
 // Computed
 // #############
-const filtered = computed(() => {
-  return filterRows(companies.value, activeRules.value, COMPANY_FILTER_FIELDS, ctx.value)
-    .filter((c) => matchesSearch(search.value, [c.name, c.industry, c.website]))
-})
+const filtered = computed(() => filter(companies.value))
 
 // #############
 // Funciones

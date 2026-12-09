@@ -33,15 +33,15 @@ const titleInput = ref<HTMLInputElement>()
 // #############
 // Carga de datos
 // #############
-// El tablero trae todas las etapas con sus deals (y el contacto principal de cada uno)
-const { data: board, pending, execute } = useBoard(undefined, { immediate: false, server: false })
+// Se cargan al abrir: los deals en forma liviana y las etapas de todos los pipelines (para el nuevo)
+const { data: dealOptions, pending, execute: loadDeals } = useDealOptions({ immediate: false, server: false })
+const { data: stages, execute: loadStages } = useStages(undefined, { immediate: false, server: false })
 const { data: pipelines } = usePipelineList()
 
 // #############
 // Computed
 // #############
-const allDeals = computed(() => board.value.flatMap((s) => s.deals.map((d) => ({ ...d, stage: s }))))
-const results = computed(() => allDeals.value.filter((d) => matchesSearch(form.title, [d.title])))
+const results = computed(() => dealOptions.value.filter((d) => matchesSearch(form.title, [d.title])))
 
 // #############
 // Watchers
@@ -49,8 +49,8 @@ const results = computed(() => allDeals.value.filter((d) => matchesSearch(form.t
 watch(() => props.open, async (open) => {
   if (!open) return
   Object.assign(form, { title: '', value: 0, stageId: '' })
-  await execute()
-  form.stageId ||= board.value[0]?.id ?? ''
+  await Promise.all([loadDeals(), loadStages()])
+  form.stageId ||= stages.value[0]?.id ?? ''
   await nextTick()
   titleInput.value?.focus()
 })
@@ -78,7 +78,7 @@ const create = async () => {
   }
 }
 
-const link = async (deal: (typeof allDeals.value)[number]) => {
+const link = async (deal: DealOption) => {
   if (saving.value) return
   saving.value = true
   try {
@@ -123,7 +123,7 @@ const link = async (deal: (typeof allDeals.value)[number]) => {
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-sm opacity-70">Etapa</span>
-          <DealStageSelect v-model="form.stageId" :stages="board" :pipelines="pipelines" />
+          <DealStageSelect v-model="form.stageId" :stages="stages" :pipelines="pipelines" />
         </label>
       </div>
     </template>

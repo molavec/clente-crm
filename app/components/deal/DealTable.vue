@@ -12,26 +12,25 @@ const { data: users } = useUsers()
 // #############
 // Props & emits
 // #############
-const props = defineProps<{ stages: BoardStage[] }>()
+const props = defineProps<{
+  stages: BoardStage[]
+  /** Filtro del listado: solo se muestran los deals que lo cumplen (sin él, todos). */
+  matches?: (deal: BoardDeal) => boolean
+}>()
 const emit = defineEmits<{ open: [dealId: string] }>()
 
 // #############
 // Computed
 // #############
-const colors = computed(() => stageColors(props.stages))
-
 const ownerNames = computed(() => new Map(users.value.map((u) => [u.id, u.name])))
 
-/** Un deal por fila, con su etapa (nombre, posición en el pipeline y estilo de badge). */
+/** Un deal por fila, con la posición de su etapa en el pipeline (para ordenar) y el estilo del badge. */
 const rows = computed(() =>
-  props.stages.flatMap((stage, stageIndex) =>
-    stage.deals.map((deal) => ({
-      ...deal,
-      stageName: stage.name,
-      stageIndex,
-      stageBadge: stageBadgeStyle(colors.value[stage.id], stage.outcome),
-    })),
-  ),
+  props.stages.flatMap((stage, stageIndex) => {
+    const stageBadge = stageBadgeStyle(stage.color, stage.outcome)
+    const deals = props.matches ? stage.deals.filter(props.matches) : stage.deals
+    return deals.map((deal) => ({ ...deal, stageIndex, stageBadge }))
+  }),
 )
 
 type DealRow = (typeof rows.value)[number]
@@ -40,7 +39,7 @@ const columns = computed<TableColumn<DealRow>[]>(() => [
   { key: 'title', label: 'Oportunidad', value: (d) => d.title },
   { key: 'contact', label: 'Contacto', value: (d) => d.contact?.name },
   { key: 'company', label: 'Empresa', value: (d) => d.company?.name },
-  { key: 'stage', label: 'Etapa', value: (d) => d.stageName, sortValue: (d) => d.stageIndex },
+  { key: 'stage', label: 'Etapa', value: (d) => d.stage.name, sortValue: (d) => d.stageIndex },
   { key: 'value', label: 'Valor', value: (d) => formatMoney(d.value), sortValue: (d) => d.value, align: 'right', mono: true },
   { key: 'probability', label: 'Probabilidad', value: (d) => `${d.probability}%`, sortValue: (d) => d.probability, align: 'right', hidden: true },
   { key: 'close', label: 'Cierre', value: (d) => formatShortDate(d.expectedCloseDate), sortValue: (d) => d.expectedCloseDate },
@@ -65,7 +64,7 @@ const columns = computed<TableColumn<DealRow>[]>(() => [
       <span class="font-medium">{{ row.title }}</span>
     </template>
     <template #cell-stage="{ row }">
-      <span class="badge badge-sm" :style="row.stageBadge">{{ row.stageName }}</span>
+      <span class="badge badge-sm" :style="row.stageBadge">{{ row.stage.name }}</span>
     </template>
     <template #cell-tags="{ row }">
       <span v-if="!row.tags.length">—</span>

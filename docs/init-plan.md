@@ -553,7 +553,12 @@ Retrospectiva antes de la Fase 5 (revisión de reuso, simplificación, eficienci
 - **Tipos:** columnas tipadas con `$type` en el esquema (sin casts); `EntityRef`, `DealSummary`, `ActivityType`.
 - **API y MCP:** fábricas `defineDeleteHandler` y `defineNote*Handler` (`server/utils/handlers.ts`); las tools usan `jsonResult` del toolkit; `MCP_AGENT` en `server/database/system-users.ts`.
 - **Frontend:** `useAction` (acciones con busy, recarga y toast), utilidades (`formatShortDate`, `sumValues`, `queryString`, `boardPath`, `optionLabel`, `contactHref`), componentes `AppLinkDrawer`, `DealStageSelect`, `DealStageBadge` y `DealActivityTabs`; estilos de fichas en `main.css`.
-- **Pendiente de esa revisión:** filtrar el tablero sin copiarlo (hoy, con filtros, cada arrastre recarga el tablero), calcular el color de etapa una sola vez, campos de etapa en `BoardDeal` y `filtered` en `useListFilters`, endpoint liviano para el drawer de vínculo de deals, poda de la cookie `board-collapsed`.
+- **Cierre de la revisión:**
+  - El tablero se filtra sin copiarlo: `DealKanban`, `DealTable` y `DealBoardStats` reciben el predicado `matches` y ocultan lo que no cumple (en el tablero con `v-show`, así los índices del arrastre siguen alineados). Mover con filtros ya no recarga el tablero.
+  - El color de etapa se calcula una vez, al cargar (`withStageColors` en `useBoard` y `useStages`, por pipeline); `ColoredStage` lleva `color`.
+  - `BoardDeal.stage` (`StageRef`) viene del servidor; los filtros de etapa y estado lo leen directo. `useListFilters(resource, searchText)` devuelve `matches` y `filter` (`matchesRules` en `shared/utils/filters.ts`).
+  - `GET /api/deals` (`listDealOptions`): lista liviana para `DealLinkDrawer`.
+  - La cookie `board-collapsed` se guarda por pipeline, solo con lo que difiere de la regla por defecto, y se poda al cargar (etapas y pipelines que ya no existen).
 
 ---
 

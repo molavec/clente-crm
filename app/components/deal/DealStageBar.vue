@@ -9,7 +9,8 @@
 // Props & emits
 // #############
 const props = withDefaults(defineProps<{
-  stages: Stage[]
+  /** Etapas con su color: verde de claro a oscuro, Ganado verde pleno, Perdido rojo. */
+  stages: ColoredStage[]
   currentStageId: string
   disabled?: boolean
   /** compact: barra más baja y, en pantallas angostas, solo el nombre de la etapa actual. */
@@ -22,9 +23,6 @@ const emit = defineEmits<{ select: [stage: Stage] }>()
 // Computed
 // #############
 const currentIndex = computed(() => props.stages.findIndex((s) => s.id === props.currentStageId))
-
-/** Cada etapa con su color: verde de claro a oscuro, Ganado verde pleno, Perdido rojo. */
-const colors = computed(() => stageColors(props.stages))
 </script>
 
 <template>
@@ -32,7 +30,7 @@ const colors = computed(() => stageColors(props.stages))
     <li
       v-for="(stage, i) in stages"
       :key="stage.id"
-      :style="{ '--stage-color': colors[stage.id] }"
+      :style="{ '--stage-color': stage.color }"
       :class="{
         done: i < currentIndex && !stage.outcome,
         current: i === currentIndex,

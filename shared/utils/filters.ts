@@ -2,7 +2,7 @@
 // Una regla es { field, op, value }: "Valor ≥ 10.000.000", "Empresa está vacío".
 // Viven en shared: el navegador filtra con ellas y el servidor valida las vistas guardadas.
 
-import type { BoardDeal, CompanyRow, ContactRow, StageOutcome } from '../types/crm'
+import type { BoardDeal, CompanyRow, ContactRow } from '../types/crm'
 import { COMPANY_SIZES, DEAL_SOURCES, daysUntil, toOptions } from './deal-options'
 import { normalizeText } from './names'
 
@@ -88,22 +88,19 @@ export const opValueKind = (op: FilterOp, type: FilterFieldType): 'none' | 'text
 
 // ─── Campos por recurso ─────────────────────────────────────────────────────
 
-/** Deal con su etapa, tal como se filtra en el tablero y la lista. */
-export type DealFilterRow = BoardDeal & { stageName: string, stageOutcome: StageOutcome }
-
 const STATUS_OPTIONS: FilterOption[] = [
   { value: 'open', label: 'Abierto' },
   { value: 'won', label: 'Ganado' },
   { value: 'lost', label: 'Perdido' },
 ]
 
-export const DEAL_FILTER_FIELDS: Record<string, FilterField<DealFilterRow>> = {
+export const DEAL_FILTER_FIELDS: Record<string, FilterField<BoardDeal>> = {
   title: { label: 'Oportunidad', type: 'text', get: (d) => d.title },
   contact: { label: 'Contacto', type: 'text', get: (d) => d.contact?.name },
   company: { label: 'Empresa', type: 'text', get: (d) => d.company?.name },
-  status: { label: 'Estado', type: 'select', options: STATUS_OPTIONS, get: (d) => d.stageOutcome ?? 'open' },
+  status: { label: 'Estado', type: 'select', options: STATUS_OPTIONS, get: (d) => d.stage.outcome ?? 'open' },
   // Por nombre y no por id: una vista sirve en todos los pipelines que tengan esa etapa
-  stage: { label: 'Etapa', type: 'select', dynamicOptions: 'stages', get: (d) => d.stageName },
+  stage: { label: 'Etapa', type: 'select', dynamicOptions: 'stages', get: (d) => d.stage.name },
   value: { label: 'Valor', type: 'number', get: (d) => d.value },
   probability: { label: 'Probabilidad', type: 'number', get: (d) => d.probability },
   close: { label: 'Cierre estimado', type: 'date', get: (d) => d.expectedCloseDate },
@@ -197,15 +194,12 @@ export const matchesRule = (raw: unknown, type: FilterFieldType, rule: FilterRul
   }
 }
 
-/** Filas que cumplen todas las reglas (las reglas con campo desconocido se ignoran). */
-export const filterRows = <Row>(rows: Row[], rules: FilterRule[], fields: Record<string, FilterField<Row>>, ctx: FilterContext = {}) => {
-  const active = rules.filter((r) => fields[r.field])
-  if (active.length === 0) return rows
-  return rows.filter((row) => active.every((r) => {
-    const field = fields[r.field]!
-    return matchesRule(field.get(row), field.type, r, ctx)
-  }))
-}
+/** ¿La fila cumple todas las reglas? (las reglas con campo desconocido se ignoran). */
+export const matchesRules = <Row>(row: Row, rules: FilterRule[], fields: Record<string, FilterField<Row>>, ctx: FilterContext = {}) =>
+  rules.every((r) => {
+    const field = fields[r.field]
+    return !field || matchesRule(field.get(row), field.type, r, ctx)
+  })
 
 /** ¿La regla está completa? (tiene valor si su operador lo pide). */
 export const isRuleComplete = (rule: FilterRule, type: FilterFieldType) => {

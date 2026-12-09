@@ -13,7 +13,14 @@ const ONE_YEAR = 60 * 60 * 24 * 365
 // #############
 // Props & emits
 // #############
-const props = defineProps<{ stages: BoardStage[] }>()
+const props = defineProps<{
+  stages: BoardStage[]
+  /**
+   * Filtro del tablero: los deals que no lo cumplen se ocultan sin sacarlos de la lista,
+   * así el drag & drop sigue modificando el tablero real (sin copias ni recargas).
+   */
+  matches?: (deal: BoardDeal) => boolean
+}>()
 
 const emit = defineEmits<{
   /** stageChanged: false si solo se reordenó dentro de la etapa. */
@@ -27,7 +34,7 @@ const emit = defineEmits<{
 const scrollRef = ref<{ viewport: HTMLElement | undefined }>()
 // El elemento que desplaza es el viewport de AppScrollArea
 const boardRef = computed(() => scrollRef.value?.viewport)
-/** Etapas vacías al cargar el tablero (no al vaciarse arrastrando: la columna no debe cerrarse en medio del arrastre). */
+/** Etapas sin deals visibles al cargar o filtrar (no al vaciarse arrastrando: la columna no debe cerrarse en medio del arrastre). */
 const emptyAtLoad = ref(new Set<string>())
 /** Recibe el deal que se suelta sobre una franja contraída; se vacía al instante. */
 const stripDrop = ref<BoardDeal[]>([])
@@ -40,20 +47,29 @@ const stripDrop = ref<BoardDeal[]>([])
 // desactiva el drag & drop de tarjetas para que el arrastre desplace
 const { spaceHeld, panning, overflowing } = useDragScroll(boardRef)
 const { data: users } = useUsers()
-/** Etapas abiertas o contraídas a mano (true = contraída); las demás siguen la regla por defecto. */
-const collapsedPrefs = useCookie<Record<string, boolean>>('board-collapsed', { default: () => ({}), maxAge: ONE_YEAR })
+const { data: pipelines } = usePipelineList()
+/**
+ * Etapas abiertas o contraídas a mano, por pipeline (pipeline → etapa → true si contraída).
+ * Solo se guardan las que difieren de la regla por defecto.
+ */
+const collapsedPrefs = useCookie<Record<string, Record<string, boolean>>>('board-collapsed', { default: () => ({}), maxAge: ONE_YEAR })
 
 // #############
 // Computed
 // #############
-const colors = computed(() => stageColors(props.stages))
+const pipelineId = computed(() => props.stages[0]?.pipelineId)
+
+/** Deals que se ven en cada etapa (todos si no hay filtro). */
+const visibleDeals = computed(() =>
+  new Map(props.stages.map((stage) => [stage.id, props.matches ? stage.deals.filter(props.matches) : stage.deals])),
+)
 
 /** Iniciales del responsable de cada deal, por id de usuario. */
 const ownerInitials = computed(() => new Map(users.value.map((u) => [u.id, initials(u.name)])))
 
 /** Monto de cada etapa y su proporción respecto de la etapa con más monto (barra del carril). */
 const totals = computed(() => {
-  const sums = new Map(props.stages.map((stage) => [stage.id, sumValues(stage.deals)]))
+  const sums = new Map([...visibleDeals.value].map(([id, deals]) => [id, sumValues(deals)]))
   const max = Math.max(1, ...sums.values())
   return new Map([...sums].map(([id, total]) => [id, { total, share: total / max }]))
 })
@@ -61,19 +77,39 @@ const totals = computed(() => {
 // #############
 // Watchers
 // #############
-// Solo cuando llega un tablero nuevo (carga, cambio de pipeline o de filtros), no al mover tarjetas
-watch(() => props.stages, (stages) => {
-  emptyAtLoad.value = new Set(stages.filter((stage) => !stage.deals.length).map((stage) => stage.id))
+// Solo cuando llega un tablero nuevo (carga o cambio de pipeline) o cambian los filtros, no al mover tarjetas
+watch([() => props.stages, () => props.matches], () => {
+  emptyAtLoad.value = new Set([...visibleDeals.value].filter(([, deals]) => !deals.length).map(([id]) => id))
+}, { immediate: true })
+
+// Poda de la cookie al cargar: fuera las etapas y pipelines que ya no existen
+watch([() => props.stages, pipelines], ([stages, list]) => {
+  if (!pipelineId.value || !list.length) return
+  const stageIds = new Set(stages.map((stage) => stage.id))
+  const pipelineIds = new Set(list.map((p) => p.id))
+  const pruned: Record<string, Record<string, boolean>> = {}
+  for (const [id, prefs] of Object.entries(collapsedPrefs.value)) {
+    // Los valores sueltos son del formato anterior (etapa → boolean, sin pipeline): se descartan
+    if (!pipelineIds.has(id) || typeof prefs !== 'object') continue
+    const kept = id === pipelineId.value ? Object.fromEntries(Object.entries(prefs).filter(([stageId]) => stageIds.has(stageId))) : prefs
+    if (Object.keys(kept).length) pruned[id] = kept
+  }
+  if (JSON.stringify(pruned) !== JSON.stringify(collapsedPrefs.value)) collapsedPrefs.value = pruned
 }, { immediate: true })
 
 // #############
 // Funciones
 // #############
 /** Contraídas por defecto: las de cierre (Ganado, Perdido) y las vacías. */
-const isCollapsed = (stage: BoardStage) => collapsedPrefs.value[stage.id] ?? (stage.outcome !== null || emptyAtLoad.value.has(stage.id))
+const collapsedByDefault = (stage: BoardStage) => stage.outcome !== null || emptyAtLoad.value.has(stage.id)
+
+const isCollapsed = (stage: BoardStage) =>
+  collapsedPrefs.value[pipelineId.value ?? '']?.[stage.id] ?? collapsedByDefault(stage)
+
+const visibleCount = (stage: BoardStage) => visibleDeals.value.get(stage.id)?.length ?? 0
 
 /** Color del carril: verde de claro a oscuro según avanza la etapa; Ganado verde y Perdido rojo. */
-const stageAccent = (stage: BoardStage) => ({ '--stage': colors.value[stage.id] })
+const stageAccent = (stage: BoardStage) => ({ '--stage': stage.color })
 
 /** Indexación fraccionaria: la posición nueva queda entre las vecinas. */
 const positionBetween = (prev?: number, next?: number) => {
@@ -85,13 +121,16 @@ const positionBetween = (prev?: number, next?: number) => {
 
 /**
  * Actualización optimista del deal (el padre persiste y revierte si falla).
- * Si hereda la probabilidad, toma la de la etapa nueva.
+ * Si hereda la probabilidad, toma la de la etapa nueva. La etapa y la fecha de
+ * modificación se actualizan para que los filtros que dependen de ellas sigan al día.
  */
 const applyMove = (deal: BoardDeal, stage: BoardStage, position: number) => {
   const stageChanged = deal.stageId !== stage.id
   deal.position = position
   if (deal.probabilityInherited) deal.probability = stage.probability
   deal.stageId = stage.id
+  deal.stage = { id: stage.id, name: stage.name, outcome: stage.outcome }
+  deal.updatedAt = new Date().toISOString()
   emit('move', { deal, stageId: stage.id, position, stageChanged })
 }
 
@@ -123,8 +162,14 @@ const handleStripDrop = (stage: BoardStage) => {
   applyMove(deal, stage, position)
 }
 
+/** Si el estado nuevo coincide con el de por defecto, se borra de la cookie en vez de guardarlo. */
 const handleToggle = (stage: BoardStage) => {
-  collapsedPrefs.value = { ...collapsedPrefs.value, [stage.id]: !isCollapsed(stage) }
+  if (!pipelineId.value) return
+  const collapsed = !isCollapsed(stage)
+  const { [stage.id]: _previous, ...others } = collapsedPrefs.value[pipelineId.value] ?? {}
+  const prefs = collapsed === collapsedByDefault(stage) ? others : { ...others, [stage.id]: collapsed }
+  const { [pipelineId.value]: _current, ...rest } = collapsedPrefs.value
+  collapsedPrefs.value = Object.keys(prefs).length ? { ...rest, [pipelineId.value]: prefs } : rest
 }
 </script>
 
@@ -153,7 +198,7 @@ const handleToggle = (stage: BoardStage) => {
         @add="handleStripDrop(stage)"
       >
         <button type="button" class="strip-toggle" :title="`Abrir ${stage.name}`" @click="handleToggle(stage)">
-          <span class="strip-count">{{ stage.deals.length }}</span>
+          <span class="strip-count">{{ visibleCount(stage) }}</span>
           <span class="strip-name">{{ stage.name }}</span>
           <span class="strip-total">{{ formatMoney(totals.get(stage.id)?.total ?? 0) }}</span>
         </button>
@@ -166,7 +211,7 @@ const handleToggle = (stage: BoardStage) => {
               <span class="dot" />
               <h2>{{ stage.name }}</h2>
             </button>
-            <span class="lane-count" :title="`${stage.deals.length} ${stage.deals.length === 1 ? 'deal' : 'deals'}`">{{ stage.deals.length }}</span>
+            <span class="lane-count" :title="`${visibleCount(stage)} ${visibleCount(stage) === 1 ? 'deal' : 'deals'}`">{{ visibleCount(stage) }}</span>
             <span class="lane-probability" title="Probabilidad de cierre">{{ stage.probability }}%</span>
           </div>
           <div class="lane-share">
@@ -186,8 +231,10 @@ const handleToggle = (stage: BoardStage) => {
             @add="(evt: SortableEvent) => handleDrop(evt, stage)"
             @update="(evt: SortableEvent) => handleDrop(evt, stage)"
           >
+            <!-- v-show y no v-if: los ocultos siguen en el DOM, así los índices del arrastre coinciden con stage.deals -->
             <DealCard
               v-for="deal in stage.deals"
+              v-show="!matches || matches(deal)"
               :key="deal.id"
               :deal="deal"
               :owner="deal.ownerId ? ownerInitials.get(deal.ownerId) : undefined"
@@ -195,7 +242,7 @@ const handleToggle = (stage: BoardStage) => {
               @keydown.enter="emit('open', deal.id)"
             />
           </VueDraggable>
-          <p v-if="!stage.deals.length" class="empty">Arrastra un deal aquí</p>
+          <p v-if="!visibleCount(stage)" class="empty">Arrastra un deal aquí</p>
         </AppScrollArea>
       </section>
     </template>

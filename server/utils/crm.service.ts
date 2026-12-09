@@ -118,12 +118,36 @@ export async function getBoardData(pipelineId?: string) {
     .where(inArray(deals.stageId, boardStages.map((s) => s.id)))
     .orderBy(asc(deals.position))
 
-  return boardStages.map((stage) => ({
-    ...stage,
-    deals: rows
-      .filter((row) => row.deal.stageId === stage.id)
-      .map((row) => ({ ...withStageProbability(row.deal, stage.probability), contact: row.contact, company: row.company })),
-  }))
+  return boardStages.map((stage) => {
+    const stageRef = { id: stage.id, name: stage.name, outcome: stage.outcome }
+    return {
+      ...stage,
+      deals: rows
+        .filter((row) => row.deal.stageId === stage.id)
+        .map((row) => ({ ...withStageProbability(row.deal, stage.probability), stage: stageRef, contact: row.contact, company: row.company })),
+    }
+  })
+}
+
+/**
+ * Todos los deals en forma liviana (título, valor, etapa y contacto principal),
+ * para elegir uno: en el orden de los pipelines y sus etapas.
+ */
+export async function listDealOptions() {
+  return useDb()
+    .select({
+      id: deals.id,
+      title: deals.title,
+      value: deals.value,
+      stage: stageRefColumns,
+      contact: { id: contacts.id, name: contacts.name },
+    })
+    .from(deals)
+    .innerJoin(stages, eq(deals.stageId, stages.id))
+    .innerJoin(pipelines, eq(stages.pipelineId, pipelines.id))
+    .leftJoin(dealContacts, primaryLink)
+    .leftJoin(contacts, eq(dealContacts.contactId, contacts.id))
+    .orderBy(asc(pipelines.order), asc(stages.order), asc(deals.position))
 }
 
 /**

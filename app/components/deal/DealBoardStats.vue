@@ -11,7 +11,11 @@ const KINDS = [
 // #############
 // Props & emits
 // #############
-const props = defineProps<{ stages: BoardStage[] }>()
+const props = defineProps<{
+  stages: BoardStage[]
+  /** Filtro del tablero: solo cuentan los deals que lo cumplen (sin él, todos). */
+  matches?: (deal: BoardDeal) => boolean
+}>()
 
 // #############
 // Computed
@@ -21,8 +25,9 @@ const stats = computed(() => {
   const acc = { open: { value: 0, count: 0 }, won: { value: 0, count: 0 }, lost: { value: 0, count: 0 } }
   for (const stage of props.stages) {
     const bucket = acc[stage.outcome ?? 'open']
-    bucket.count += stage.deals.length
-    bucket.value += sumValues(stage.deals)
+    const deals = props.matches ? stage.deals.filter(props.matches) : stage.deals
+    bucket.count += deals.length
+    bucket.value += sumValues(deals)
   }
   return KINDS.map((kind) => ({ ...kind, ...acc[kind.id] }))
 })

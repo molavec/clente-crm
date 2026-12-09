@@ -31,7 +31,10 @@ const pipeline = computed(() => {
 // Si el pipeline no existe se pide el UUID nulo (tablero vacío) en vez de todos los pipelines
 const NO_PIPELINE = '00000000-0000-0000-0000-000000000000'
 const { data: board, refresh, error } = await useBoard(() => pipeline.value?.id ?? NO_PIPELINE)
-const { search, rules, activeView, activeRules, ctx, dirty, filtering, resetRules } = await useListFilters('deals')
+const { search, rules, activeView, activeRules, dirty, filtering, matches, resetRules } = await useListFilters(
+  'deals',
+  (d) => [d.title, d.contact?.name, d.company?.name],
+)
 const filterOptions = useFilterOptions(() => pipeline.value?.id)
 
 useHead({ title: () => pipeline.value?.name ?? 'Pipeline' })
@@ -40,21 +43,16 @@ useHead({ title: () => pipeline.value?.name ?? 'Pipeline' })
 // Computed
 // #############
 /**
- * Tablero con los filtros y la búsqueda aplicados (las etapas siguen todas).
- * Sin filtros es el mismo board: así el drag & drop actualiza los datos en el lugar.
+ * Filtro que reciben el tablero, la lista y las cifras (sin filtros, ninguno).
+ * El tablero no se copia: cada vista oculta los deals que no lo cumplen.
  */
-const visibleBoard = computed(() => {
-  if (!filtering.value) return board.value
-  return board.value.map((stage) => {
-    const rows = stage.deals.map((deal) => ({ ...deal, stageName: stage.name, stageOutcome: stage.outcome }))
-    const deals = filterRows(rows, activeRules.value, DEAL_FILTER_FIELDS, ctx.value)
-      .filter((d) => matchesSearch(search.value, [d.title, d.contact?.name, d.company?.name]))
-    return { ...stage, deals }
-  })
-})
+const dealFilter = computed(() => (filtering.value ? matches.value : undefined))
 
-const shownCount = computed(() => visibleBoard.value.reduce((n, s) => n + s.deals.length, 0))
 const totalCount = computed(() => board.value.reduce((n, s) => n + s.deals.length, 0))
+const shownCount = computed(() => {
+  const filter = dealFilter.value
+  return filter ? board.value.reduce((n, s) => n + s.deals.filter(filter).length, 0) : totalCount.value
+})
 
 // El deal abierto vive en la URL (?deal=<id>): el link se puede compartir y "atrás" cierra el panel
 const openDealId = computed(() => queryString(route.query.deal))
@@ -82,8 +80,6 @@ const closeDeal = () => {
 const handleMove = async ({ deal, stageId, position, stageChanged }: { deal: BoardDeal, stageId: string, position: number, stageChanged: boolean }) => {
   try {
     await deals.move(deal.id, stageId, position, { stageChanged })
-    // Con filtros el tablero visible es una copia: se recarga para reflejar el cambio
-    if (filtering.value) await refresh()
   } catch {
     // Revierte la actualización optimista recargando el estado real
     toast.error('No se pudo mover la tarjeta; se restauró el tablero.')
@@ -154,7 +150,7 @@ const handleMove = async ({ deal, stageId, position, stageChanged }: { deal: Boa
       </div>
 
       <div v-if="pipeline && board.length && !headerCollapsed" class="header-row">
-        <DealBoardStats :stages="visibleBoard" />
+        <DealBoardStats :stages="board" :matches="dealFilter" />
         <div class="toolbar">
           <span v-if="filtering" class="count">{{ shownCount }} de {{ totalCount }} deals</span>
           <button
@@ -207,9 +203,9 @@ const handleMove = async ({ deal, stageId, position, stageChanged }: { deal: Boa
     </div>
     <template v-else>
       <template v-if="viewMode === 'kanban'">
-        <DealKanban :stages="visibleBoard" @move="handleMove" @open="openDeal" />
+        <DealKanban :stages="board" :matches="dealFilter" @move="handleMove" @open="openDeal" />
       </template>
-      <DealTable v-else :stages="visibleBoard" @open="openDeal" />
+      <DealTable v-else :stages="board" :matches="dealFilter" @open="openDeal" />
     </template>
 
     <DealDrawer :deal-id="openDealId" :stages="board" @close="closeDeal" @changed="refresh()" />

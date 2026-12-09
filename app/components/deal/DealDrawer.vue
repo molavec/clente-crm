@@ -20,8 +20,8 @@ const { busy: moving, run: runMove } = useAction(async () => {
 // #############
 const props = defineProps<{
   dealId: string | null
-  /** Etapas del pipeline abierto en el tablero (las del deal). */
-  stages: Stage[]
+  /** Etapas del pipeline abierto en el tablero (las del deal), con su color. */
+  stages: ColoredStage[]
 }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
 

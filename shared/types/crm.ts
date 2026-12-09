@@ -58,6 +58,8 @@ export interface BoardDeal {
   tags: string[]
   createdAt: string
   updatedAt: string
+  /** Etapa del deal (para filtrar y mostrar sin buscarla en el tablero). */
+  stage: StageRef
   /** Contacto principal del deal. */
   contact: Contact | null
   /** Empresa del contacto principal (un deal no tiene empresa propia). */
@@ -77,7 +79,12 @@ export interface Stage {
   probability: number
 }
 
-export interface BoardStage extends Stage {
+/** Etapa con su color, calculado en el cliente al cargarla (ver withStageColors). */
+export interface ColoredStage extends Stage {
+  color: string
+}
+
+export interface BoardStage extends ColoredStage {
   deals: BoardDeal[]
 }
 
@@ -143,11 +150,19 @@ export interface PipelineDetail {
 }
 
 export interface DealDetail extends BoardDeal {
-  stage: StageRef
   pipeline: EntityRef
   owner: UserRef | null
   /** Todos los contactos del deal: el principal primero. */
   contacts: DealContact[]
+}
+
+/** Deal en listas livianas (drawer para vincular deals): con su etapa y contacto principal. */
+export interface DealOption {
+  id: string
+  title: string
+  value: number
+  stage: StageRef
+  contact: EntityRef | null
 }
 
 /** Deal en las fichas de contacto y empresa. */
