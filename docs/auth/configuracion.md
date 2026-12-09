@@ -1,10 +1,10 @@
 # Autenticación: guía de configuración
 
-Esta guía es para quien instala y administra un servidor de nuxtcrm. Explica qué opciones de acceso hay, cómo activarlas y cómo conectar agentes IA por MCP. Los detalles de implementación están en [tecnico.md](./tecnico.md), y cómo probar la conexión OAuth de un asistente en tu equipo, en [probar-oauth-en-desarrollo.md](./probar-oauth-en-desarrollo.md).
+Esta guía es para quien instala y administra un servidor de clentecrm. Explica qué opciones de acceso hay, cómo activarlas y cómo conectar agentes IA por MCP. Los detalles de implementación están en [tecnico.md](./tecnico.md), y cómo probar la conexión OAuth de un asistente en tu equipo, en [probar-oauth-en-desarrollo.md](./probar-oauth-en-desarrollo.md).
 
 ## Qué opciones hay
 
-nuxtcrm funciona de dos maneras:
+clentecrm funciona de dos maneras:
 
 | | **Sin login** (por defecto) | **Con login** |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ Reinicia y aparece el botón **Continuar con Google**.
 
 ### Cómo decide quién entra
 
-- Si el email de Google ya tiene cuenta en nuxtcrm, entra a esa cuenta y quedan enlazadas, aunque la cuenta se haya creado con contraseña.
+- Si el email de Google ya tiene cuenta en clentecrm, entra a esa cuenta y quedan enlazadas, aunque la cuenta se haya creado con contraseña.
 - Si no tiene cuenta, se crea una solo si el email está en `NUXT_LOGIN_ALLOWED_EMAILS`.
 - Google debe haber verificado el email.
 
@@ -113,14 +113,14 @@ Si Google responde `redirect_uri_mismatch`, la URL de vuelta no coincide con la 
 
 ## Conectar agentes IA (MCP)
 
-nuxtcrm expone un servidor MCP en `https://<tu-dominio>/mcp`. La URL exacta y el comando para Claude Code están en **Configuración → Agentes IA (MCP)**.
+clentecrm expone un servidor MCP en `https://<tu-dominio>/mcp`. La URL exacta y el comando para Claude Code están en **Configuración → Agentes IA (MCP)**.
 
 ### Sin login: clave fija
 
 El cliente envía la clave en la cabecera `Authorization`:
 
 ```bash
-claude mcp add --transport http nuxtcrm https://crm.miempresa.cl/mcp \
+claude mcp add --transport http clentecrm https://crm.miempresa.cl/mcp \
   --header "Authorization: Bearer <MCP_API_KEY>"
 ```
 
@@ -129,7 +129,7 @@ En clientes que se configuran con JSON (Claude Desktop, Cursor y otros):
 ```json
 {
   "mcpServers": {
-    "nuxtcrm": {
+    "clentecrm": {
       "type": "http",
       "url": "https://crm.miempresa.cl/mcp",
       "headers": { "Authorization": "Bearer <MCP_API_KEY>" }
@@ -145,10 +145,10 @@ Todo lo que hace el agente queda a nombre de **Agente MCP**.
 El agente no necesita ninguna clave. Basta con la URL:
 
 ```bash
-claude mcp add --transport http nuxtcrm https://crm.miempresa.cl/mcp
+claude mcp add --transport http clentecrm https://crm.miempresa.cl/mcp
 ```
 
-1. La primera vez que el cliente se conecta (en Claude Code, con `/mcp` → **Authenticate**), abre el navegador en nuxtcrm.
+1. La primera vez que el cliente se conecta (en Claude Code, con `/mcp` → **Authenticate**), abre el navegador en clentecrm.
 2. Si no tienes sesión, entra con tu cuenta.
 3. Aparece la pantalla **Autorizar acceso**, con el nombre del cliente y lo que podrá hacer. Pulsa **Aprobar**.
 4. El navegador vuelve al cliente y el agente queda conectado.
@@ -209,7 +209,7 @@ No hay recuperación de contraseña por correo.
 
 ## Detrás de un proxy
 
-Si nuxtcrm está detrás de nginx, Caddy, Traefik o un balanceador, el proxy debe pasar el host y el protocolo originales. Con ellos se arman las direcciones que reciben los agentes y Google; si faltan, los clientes recibirán direcciones `http://localhost:3000/…` que no funcionan.
+Si clentecrm está detrás de nginx, Caddy, Traefik o un balanceador, el proxy debe pasar el host y el protocolo originales. Con ellos se arman las direcciones que reciben los agentes y Google; si faltan, los clientes recibirán direcciones `http://localhost:3000/…` que no funcionan.
 
 ```nginx
 location / {
@@ -235,7 +235,7 @@ La app aún no limita los intentos de login. En un servidor público conviene li
 | `NUXT_OAUTH_GOOGLE_CLIENT_SECRET` | vacío | Login con Google. |
 | `NUXT_OAUTH_GOOGLE_REDIRECT_URL` | automática | Fija la URL de vuelta de Google, si la automática no sirve. |
 | `NUXT_MCP_API_KEY` (`MCP_API_KEY` en `.env`) | `dev-secret-key` | Clave fija de MCP. Sin login es la única forma de conectar agentes; con login, una cuenta de servicio opcional. |
-| `DEFAULT_USER_NAME`, `DEFAULT_USER_EMAIL` | `Usuario Demo`, `demo@nuxtcrm.local` | Usuario que crea el seed. Sin login, es el usuario de todas las acciones. |
+| `DEFAULT_USER_NAME`, `DEFAULT_USER_EMAIL` | `Usuario Demo`, `demo@clentecrm.local` | Usuario que crea el seed. Sin login, es el usuario de todas las acciones. |
 | `DEFAULT_USER_PASSWORD` | vacío | Contraseña que el seed le pone al usuario por defecto (solo si aún no tiene una). |
 
 ## Problemas frecuentes

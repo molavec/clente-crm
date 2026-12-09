@@ -1,4 +1,4 @@
-# Contribuir a Nuxt CRM
+# Contribuir a Clente CRM
 
 ¡Gracias por querer ayudar! Esta guía resume cómo contribuir.
 
@@ -20,7 +20,7 @@
 
 ## Acuerdo de contribución (CLA)
 
-Nuxt CRM es Open Source bajo la licencia AGPLv3. Para que el proyecto pueda sostenerse en el
+Clente CRM es Open Source bajo la licencia AGPLv3. Para que el proyecto pueda sostenerse en el
 futuro (por ejemplo, con una versión alojada con funciones PRO), cada contribución requiere
 aceptar un **acuerdo de licencia de contribución (CLA)**:
 

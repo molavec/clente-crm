@@ -18,7 +18,7 @@ const warnInsecureConfig = () => {
   if (config.public.login.enabled && (process.env.NUXT_APP_SECRET ?? '').length < 32) {
     warnings.push('Login activo sin NUXT_APP_SECRET de 32+ caracteres.')
   }
-  for (const w of warnings) console.warn(`[nuxtcrm] ⚠ ${w}`)
+  for (const w of warnings) console.warn(`[clentecrm] ⚠ ${w}`)
 }
 
 const run = async () => {
@@ -32,16 +32,16 @@ const run = async () => {
       const code = (error as { code?: string }).code
       // Solo se reintenta si la base aún no acepta conexiones
       if (attempt >= MAX_ATTEMPTS || !['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', '57P03'].includes(code ?? '')) throw error
-      console.log(`[nuxtcrm] Esperando a PostgreSQL (${attempt}/${MAX_ATTEMPTS})…`)
+      console.log(`[clentecrm] Esperando a PostgreSQL (${attempt}/${MAX_ATTEMPTS})…`)
       await wait(Math.min(1000 * 2 ** attempt, 10_000))
     }
   }
-  console.log('[nuxtcrm] Migraciones aplicadas.')
+  console.log('[clentecrm] Migraciones aplicadas.')
   await ensureDefaults(useDb(), {
     name: process.env.DEFAULT_USER_NAME || 'Usuario Demo',
     email: config.defaultUserEmail,
     password: process.env.DEFAULT_USER_PASSWORD || '',
-  }, (msg) => console.log(`[nuxtcrm] ${msg}`))
+  }, (msg) => console.log(`[clentecrm] ${msg}`))
 }
 
 export default defineNitroPlugin(() => {
@@ -54,11 +54,11 @@ export default defineNitroPlugin(() => {
   run()
     .then(() => {
       markAppReady()
-      console.log('[nuxtcrm] Listo.')
+      console.log('[clentecrm] Listo.')
     })
     .catch((error) => {
       markStartupFailed(String(error?.message ?? error))
-      console.error('[nuxtcrm] Falló el arranque:', error)
+      console.error('[clentecrm] Falló el arranque:', error)
       process.exit(1)
     })
 })

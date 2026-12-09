@@ -11,10 +11,10 @@ export default defineNuxtConfig({
     baseURL: process.env.NUXT_APP_BASE_URL || '/',
   },
   site: {
-    name: 'nuxtcrm',
-    url: process.env.NUXT_SITE_URL || 'https://molavec.github.io/nuxt-crm',
+    name: 'clentecrm',
+    url: process.env.NUXT_SITE_URL || 'https://molavec.github.io/clente-crm',
   },
-  // Con ruta base (/nuxt-crm/) robots.txt no aplica: debe vivir en la raíz del dominio.
+  // Con ruta base (/clente-crm/) robots.txt no aplica: debe vivir en la raíz del dominio.
   robots: {
     robotsTxt: !process.env.NUXT_APP_BASE_URL || process.env.NUXT_APP_BASE_URL === '/',
   },

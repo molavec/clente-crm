@@ -4,7 +4,7 @@ Guía para agentes de IA que trabajan en este repositorio.
 
 ## Proyecto
 
-**nuxtcrm**: mini CRM (vistas Kanban + Lista) construido con **Nuxt 4** (motor de servidor Nitro).
+**clentecrm**: mini CRM (vistas Kanban + Lista) construido con **Nuxt 4** (motor de servidor Nitro).
 
 - **Base de datos:** PostgreSQL + Drizzle ORM (`postgres` driver, `drizzle-kit`).
 - **UI:** Tailwind CSS v4 + daisyUI.

@@ -1,13 +1,13 @@
 ---
 title: Tu CRM con agentes IA vía MCP
-description: Cómo un asistente puede crear prospectos y registrar notas en Nuxt CRM usando el Model Context Protocol.
+description: Cómo un asistente puede crear prospectos y registrar notas en Clente CRM usando el Model Context Protocol.
 date: 2026-12-08
 tags: [IA, MCP]
 authors:
-  - name: Equipo Nuxt CRM
+  - name: Equipo Clente CRM
 ---
 
-Nuxt CRM expone un servidor **MCP** (Model Context Protocol). Cualquier cliente compatible (Claude, editores con agentes, etc.) puede leer tus pipelines y trabajar sobre ellos.
+Clente CRM expone un servidor **MCP** (Model Context Protocol). Cualquier cliente compatible (Claude, editores con agentes, etc.) puede leer tus pipelines y trabajar sobre ellos.
 
 ## Qué puede hacer un agente
 

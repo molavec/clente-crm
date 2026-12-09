@@ -1,11 +1,11 @@
-# Nuxt CRM: despliegue con Docker.
+# Clente CRM: despliegue con Docker.
 #   1. cp .env.example .env   (y cambia los secretos)
 #   2. docker compose up -d
 #   3. Abre http://localhost:3000 (o tu dominio detrás de un proxy HTTPS)
 
 services:
   app:
-    image: ghcr.io/molavec/nuxt-crm:${NUXTCRM_VERSION:-latest}
+    image: ghcr.io/molavec/clente-crm:${CLENTECRM_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -15,17 +15,17 @@ services:
     env_file: .env
     # Variables NUXT_*: nuxt.config.ts las lee al arrancar (las sin prefijo solo al compilar)
     environment:
-      NUXT_DATABASE_URL: postgres://${POSTGRES_USER:-nuxtcrm}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}@postgres:5432/${POSTGRES_DB:-nuxtcrm}
+      NUXT_DATABASE_URL: postgres://${POSTGRES_USER:-clentecrm}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}@postgres:5432/${POSTGRES_DB:-clentecrm}
       NUXT_MCP_API_KEY: ${MCP_API_KEY:?Define MCP_API_KEY en .env}
-      NUXT_DEFAULT_USER_EMAIL: ${DEFAULT_USER_EMAIL:-demo@nuxtcrm.local}
+      NUXT_DEFAULT_USER_EMAIL: ${DEFAULT_USER_EMAIL:-demo@clentecrm.local}
 
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-nuxtcrm}
+      POSTGRES_USER: ${POSTGRES_USER:-clentecrm}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
-      POSTGRES_DB: ${POSTGRES_DB:-nuxtcrm}
+      POSTGRES_DB: ${POSTGRES_DB:-clentecrm}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

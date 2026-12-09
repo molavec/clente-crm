@@ -12,7 +12,7 @@ const { sourceUrl } = useRuntimeConfig().public
     <main class="auth-main">
       <p class="brand">
         <span class="brand-mark">N</span>
-        Nuxt <span class="text-primary">CRM</span>
+        Clente <span class="text-primary">CRM</span>
       </p>
       <div class="card bg-base-100 shadow-sm w-full">
         <div class="card-body gap-4">

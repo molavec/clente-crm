@@ -115,7 +115,7 @@ const handleTheme = () => {
       <button class="btn btn-ghost btn-square btn-sm" aria-label="Abrir menú" @click="mobileOpen = true">
         <svg class="rl-icon" viewBox="0 0 24 24"><path :d="ICONS.menu" /></svg>
       </button>
-      <span class="font-semibold">Nuxt CRM</span>
+      <span class="font-semibold">Clente CRM</span>
     </header>
 
     <div v-if="mobileOpen" class="rl-overlay" @click="mobileOpen = false" />

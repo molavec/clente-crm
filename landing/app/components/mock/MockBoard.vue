@@ -49,7 +49,7 @@ const handleDrop = (stageId: string, dealId: number) => {
 </script>
 
 <template>
-  <MockFrame url="nuxt-crm.local/deals">
+  <MockFrame url="clente-crm.local/deals">
     <div class="board">
       <nav class="rail">
         <span class="logo">N</span>

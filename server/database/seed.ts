@@ -16,7 +16,7 @@ const client = postgres(url, { max: 1 })
 try {
   await ensureDefaults(drizzle(client), {
     name: process.env.DEFAULT_USER_NAME || 'Usuario Demo',
-    email: process.env.DEFAULT_USER_EMAIL || 'demo@nuxtcrm.local',
+    email: process.env.DEFAULT_USER_EMAIL || 'demo@clentecrm.local',
     password: process.env.DEFAULT_USER_PASSWORD || '',
   })
 } finally {

@@ -60,7 +60,7 @@ const handleDrop = (stageId: string, dealId: number) => {
     <LandingReveal>
       <UTabs :items="TABS" class="w-full" :ui="{ list: 'max-w-md mx-auto mb-8' }">
         <template #board>
-          <MockFrame url="nuxt-crm.local/deals">
+          <MockFrame url="clente-crm.local/deals">
             <div class="lanes">
               <MockKanbanLane
                 v-for="stage in LANE_STAGES"

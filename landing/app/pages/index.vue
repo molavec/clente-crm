@@ -3,7 +3,7 @@
 // Ciclo de vida
 // #############
 useSeoMeta({
-  title: 'Nuxt CRM · El CRM Open Source hecho con Nuxt',
+  title: 'Clente CRM · El CRM Open Source hecho con Nuxt',
   description: 'Un CRM libre, rápido y bonito para gestionar deals, contactos y organizaciones. Hecho con Vue, Nuxt, daisyUI, Drizzle y PostgreSQL.',
 })
 </script>

@@ -3,7 +3,7 @@
 // Props & emits
 // #############
 const props = withDefaults(defineProps<{ url?: string, glow?: boolean }>(), {
-  url: 'nuxt-crm.local/deals',
+  url: 'clente-crm.local/deals',
   glow: true,
 })
 </script>

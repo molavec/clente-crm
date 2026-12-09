@@ -5,16 +5,16 @@ export default defineAppConfig({
     locale: 'es',
   },
   seo: {
-    title: 'Nuxt CRM',
-    titleTemplate: '%s · Nuxt CRM',
+    title: 'Clente CRM',
+    titleTemplate: '%s · Clente CRM',
     description: 'El CRM Open Source hecho con Nuxt.',
   },
   header: {
-    title: 'Nuxt CRM',
+    title: 'Clente CRM',
   },
   github: {
     owner: 'molavec',
-    name: 'nuxt-crm',
+    name: 'clente-crm',
     url: GITHUB_URL,
     branch: 'main',
     rootDir: 'landing',

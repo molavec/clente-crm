@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imagen de producción de Nuxt CRM: compila la app y la sirve con Node (Nitro).
+# Imagen de producción de Clente CRM: compila la app y la sirve con Node (Nitro).
 # Al arrancar aplica las migraciones y crea los datos iniciales (server/plugins/bootstrap.ts).
 
 FROM node:22-alpine AS base
@@ -11,7 +11,7 @@ FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY landing/package.json landing/package.json
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --filter nuxtcrm
+    pnpm install --frozen-lockfile --filter clentecrm
 COPY . .
 RUN pnpm build
 
@@ -30,7 +30,7 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
   CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
 CMD ["node", ".output/server/index.mjs"]
 
-LABEL org.opencontainers.image.title="Nuxt CRM" \
+LABEL org.opencontainers.image.title="Clente CRM" \
       org.opencontainers.image.description="CRM open source autoalojado: Kanban, listas y MCP" \
-      org.opencontainers.image.source="https://github.com/molavec/nuxt-crm" \
+      org.opencontainers.image.source="https://github.com/molavec/clente-crm" \
       org.opencontainers.image.licenses="AGPL-3.0-only"

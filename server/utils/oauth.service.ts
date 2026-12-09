@@ -148,7 +148,7 @@ export const getProtectedResourceMetadata = (event: H3Event) => ({
   authorization_servers: [getPublicOrigin(event)],
   bearer_methods_supported: ['header'],
   scopes_supported: [MCP_SCOPE],
-  resource_name: 'nuxtcrm MCP',
+  resource_name: 'clentecrm MCP',
 })
 
 // ─── Clientes ───────────────────────────────────────────────────────────────

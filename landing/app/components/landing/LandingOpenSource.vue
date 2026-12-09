@@ -15,7 +15,7 @@ const PROMISES = [
     id="open-source"
     headline="Open Source"
     title="Libre. De verdad."
-    description="Nuxt CRM es Open Source con licencia AGPLv3. Úsalo en tu negocio, modifícalo, alójalo donde quieras: si lo ofreces como servicio con cambios, compártelos con la comunidad. Cualquier negocio, de cualquier tamaño, merece un buen CRM."
+    description="Clente CRM es Open Source con licencia AGPLv3. Úsalo en tu negocio, modifícalo, alójalo donde quieras: si lo ofreces como servicio con cambios, compártelos con la comunidad. Cualquier negocio, de cualquier tamaño, merece un buen CRM."
   >
     <div class="grid gap-6 md:grid-cols-3">
       <LandingReveal v-for="p in PROMISES" :key="p.title">

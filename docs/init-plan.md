@@ -1,4 +1,4 @@
-# Planificación Técnica: nuxtcrm, mini CRM (Kanban + Lista) con Nuxt, PostgreSQL y MCP
+# Planificación Técnica: clentecrm, mini CRM (Kanban + Lista) con Nuxt, PostgreSQL y MCP
 
 Este documento consolida la arquitectura, el alcance del MVP, el modelo de datos y los pasos de implementación inicial para construir un CRM mínimo con vistas **Kanban (tipo Trello)** y **Lista**, estilizado con **daisyUI**, impulsado por **PostgreSQL + Drizzle ORM** y operable tanto por humanos (UI / API REST) como por agentes de IA mediante **`@nuxtjs/mcp-toolkit`**.
 
@@ -64,7 +64,7 @@ El punto fuerte de esta arquitectura es que **Nitro centraliza la lógica de neg
 ## 4. Estructura de Directorios
 
 ```text
-nuxtcrm/
+clentecrm/
 ├── app/
 │   ├── assets/css/main.css            # Tailwind v4 + daisyUI (temas, .fact-list, foco de inputs)
 │   ├── components/                    # Agrupados por prefijo: deal/DealCard.vue → <DealCard>
@@ -148,7 +148,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-nuxtcrm}
+      POSTGRES_DB: ${POSTGRES_DB:-clentecrm}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -172,11 +172,11 @@ Plantilla versionada en git; cada desarrollador la copia a `.env` (que debe esta
 # PostgreSQL (usado por docker-compose.yml)
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=postgres
-POSTGRES_DB=nuxtcrm
+POSTGRES_DB=clentecrm
 POSTGRES_PORT=5432
 
 # Conexión de la app y de drizzle-kit (debe coincidir con los valores de arriba)
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/nuxtcrm
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/clentecrm
 
 # Token Bearer para clientes MCP (cámbialo fuera de desarrollo)
 MCP_API_KEY=dev-secret-key
@@ -511,7 +511,7 @@ Las fichas de deal, contacto y empresa se editan en línea (no hay páginas `/ed
 - **Composables de datos:** las páginas y componentes no llaman a `/api/...` directamente. Cada recurso tiene uno de carga (`useDeal`, `useBoard`, `usePipelineList`…) y otro de acciones (`useDeals()`, `usePipelines()`…).
 - **`<script setup>`:** secciones con títulos, en el orden de `AGENTS.md`, y arrow functions.
 - **Inputs:** sin el anillo de foco de daisyUI; el borde y un halo suave marcan el foco.
-- **Nombre del proyecto:** nuxtcrm. En pantalla se muestra "Nuxt CRM"; la base de datos se llama `nuxtcrm`.
+- **Nombre del proyecto:** clentecrm. En pantalla se muestra "Clente CRM"; la base de datos se llama `clentecrm`.
 
 ### Iteración: Pipelines ✅
 
@@ -641,7 +641,7 @@ Login **opcional**: sin `NUXT_PUBLIC_LOGIN_ENABLED=true` la app sigue siendo de 
 - Sin login: páginas 200, `/mcp` con `MCP_API_KEY`, `/login` redirige al inicio, metadatos OAuth 404.
 - Con login (build de producción): `/api/board` 401 sin sesión; signup fuera de la lista 403; login, logout y usuario desactivado; hash del seed compatible con el login.
 - Flujo OAuth completo: metadatos → registro → consentimiento → canje con PKCE (verifier malo y reuso del código: `invalid_grant`) → `tools/list` → refresh (el token viejo deja de valer) → `add-note` firmada por la persona → revocar → 401.
-- Pendiente: probar con un cliente real (`claude mcp add --transport http nuxtcrm <origen>/mcp`) y con credenciales de Google.
+- Pendiente: probar con un cliente real (`claude mcp add --transport http clentecrm <origen>/mcp`) y con credenciales de Google.
 
 ---
 

@@ -23,7 +23,7 @@ const stageName = (id: string) => MOCK_STAGES.find((s) => s.id === id)?.name ?? 
 </script>
 
 <template>
-  <MockFrame url="nuxt-crm.local/deals?vista=lista">
+  <MockFrame url="clente-crm.local/deals?vista=lista">
     <div class="list">
       <div class="toolbar">
         <span class="view"><UIcon name="i-lucide-star" /> Mis oportunidades calientes</span>

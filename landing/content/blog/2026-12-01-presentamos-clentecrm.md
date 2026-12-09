@@ -1,13 +1,13 @@
 ---
-title: Presentamos Nuxt CRM
+title: Presentamos Clente CRM
 description: Un CRM pequeño, rápido y autoalojado para equipos que no necesitan un monstruo.
 date: 2026-12-01
 tags: [Novedades]
 authors:
-  - name: Equipo Nuxt CRM
+  - name: Equipo Clente CRM
 ---
 
-Nuxt CRM nace de una idea simple: la mayoría de los equipos pequeños solo necesitan ver **qué oportunidades hay, en qué etapa están y qué toca hacer después**.
+Clente CRM nace de una idea simple: la mayoría de los equipos pequeños solo necesitan ver **qué oportunidades hay, en qué etapa están y qué toca hacer después**.
 
 ## Lo que trae
 

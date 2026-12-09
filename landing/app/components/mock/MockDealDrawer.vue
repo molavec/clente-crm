@@ -25,7 +25,7 @@ const probability = computed(() => MOCK_STAGES.find((s) => s.id === stageId.valu
 </script>
 
 <template>
-  <MockFrame url="nuxt-crm.local/deals?deal=5">
+  <MockFrame url="clente-crm.local/deals?deal=5">
     <div class="layout">
       <div class="behind" aria-hidden="true">
         <div v-for="n in 3" :key="n" class="ghost-lane"><i /><i /><i v-if="n !== 2" /></div>

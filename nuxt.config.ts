@@ -31,10 +31,10 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     // Se sobrescriben con NUXT_DATABASE_URL / NUXT_MCP_API_KEY en producción
-    databaseUrl: process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/nuxtcrm',
+    databaseUrl: process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/clentecrm',
     mcpApiKey: process.env.MCP_API_KEY || 'dev-secret-key',
     // Usuario actual cuando el login está desactivado (ver server/utils/users.ts)
-    defaultUserEmail: process.env.DEFAULT_USER_EMAIL || 'demo@nuxtcrm.local',
+    defaultUserEmail: process.env.DEFAULT_USER_EMAIL || 'demo@clentecrm.local',
     // Arranque en Docker: migraciones y datos iniciales al iniciar (server/plugins/bootstrap.ts).
     // NUXT_AUTO_MIGRATE=true / NUXT_MIGRATIONS_DIR. En desarrollo: pnpm db:migrate y db:seed.
     autoMigrate: false,
@@ -54,13 +54,13 @@ export default defineNuxtConfig({
       login: { enabled: false },
       // Enlace "Código fuente" (AGPLv3, sección 13). Si modificas la app y la ofreces a
       // terceros, apunta NUXT_PUBLIC_SOURCE_URL a tu propio repositorio.
-      sourceUrl: 'https://github.com/molavec/nuxt-crm',
+      sourceUrl: 'https://github.com/molavec/clente-crm',
     },
   },
   mcp: {
-    name: 'nuxtcrm-mcp',
+    name: 'clentecrm-mcp',
     version: '0.1.0',
-    description: 'nuxtcrm: pipeline Kanban de oportunidades, contactos y empresas',
+    description: 'clentecrm: pipeline Kanban de oportunidades, contactos y empresas',
     instructions: 'Lee el recurso de etapas del pipeline para obtener los stageId antes de crear o mover deals. Usa companies-search para reutilizar contactos existentes (contactId) en lugar de duplicarlos. Usa add-note para dejar notas de seguimiento en un deal, contacto o empresa, y get-notes para leerlas (las de un contacto incluyen las de sus deals).',
   },
 })

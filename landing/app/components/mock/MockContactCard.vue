@@ -21,7 +21,7 @@ const stageName = (id: string) => MOCK_STAGES.find((s) => s.id === id)?.name ?? 
 </script>
 
 <template>
-  <MockFrame url="nuxt-crm.local/contacts">
+  <MockFrame url="clente-crm.local/contacts">
     <div class="layout">
       <ul class="people">
         <li

@@ -14,7 +14,7 @@
         <span class="text-primary">Así que hice uno.</span>
       </h1>
       <p class="mx-auto mt-6 max-w-2xl text-lg sm:text-xl text-muted text-balance">
-        Nuxt CRM es un CRM libre, rápido y bonito para gestionar tus deals, contactos y organizaciones.
+        Clente CRM es un CRM libre, rápido y bonito para gestionar tus deals, contactos y organizaciones.
         Sin licencias por usuario. Sin letra chica. <strong class="text-highlighted">Tuyo.</strong>
       </p>
       <div class="mt-9 flex flex-wrap justify-center gap-3">

@@ -23,7 +23,7 @@ const total = computed(() => Object.values(BY_STAGE).reduce((s, v) => s + v, 0))
 </script>
 
 <template>
-  <MockFrame url="nuxt-crm.local/companies/andes-logistica">
+  <MockFrame url="clente-crm.local/companies/andes-logistica">
     <div class="page">
       <header class="head">
         <span class="logo">AL</span>

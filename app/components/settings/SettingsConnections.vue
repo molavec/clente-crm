@@ -88,7 +88,7 @@ const handleRevoke = async (connection: ApiConnection) => {
         <input :value="mcpUrl" readonly class="input join-item w-full font-mono text-sm" aria-label="URL del servidor MCP">
         <button type="button" class="btn join-item" @click="copy(mcpUrl)">Copiar</button>
       </div>
-      <code class="text-xs opacity-70">claude mcp add --transport http nuxtcrm {{ mcpUrl }}</code>
+      <code class="text-xs opacity-70">claude mcp add --transport http clentecrm {{ mcpUrl }}</code>
     </SettingsField>
 
     <div v-if="!login.enabled" role="alert" class="alert alert-soft text-sm">

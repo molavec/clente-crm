@@ -92,7 +92,7 @@ const handleTheme = () => {
       <button class="btn btn-ghost btn-square btn-sm" aria-label="Abrir menú" @click="mobileOpen = true">
         <svg class="ag-icon" viewBox="0 0 24 24"><path :d="ICONS.menu" /></svg>
       </button>
-      <span class="font-semibold">Nuxt CRM</span>
+      <span class="font-semibold">Clente CRM</span>
     </header>
 
     <div v-if="mobileOpen" class="ag-overlay" @click="mobileOpen = false" />
@@ -102,7 +102,7 @@ const handleTheme = () => {
       <button class="ag-workspace">
         <span class="ag-ws-logo">N</span>
         <span class="ag-ws-text ag-hide">
-          <span class="ag-ws-name">Nuxt CRM</span>
+          <span class="ag-ws-name">Clente CRM</span>
           <span class="ag-ws-team">Equipo Ventas</span>
         </span>
         <svg class="ag-icon ag-icon-sm ag-hide opacity-50" viewBox="0 0 24 24"><path :d="ICONS.updown" /></svg>

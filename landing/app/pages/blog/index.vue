@@ -11,7 +11,7 @@ const { data: posts } = await useAsyncData('blog-posts', () =>
 // #############
 useSeoMeta({
   title: 'Blog',
-  description: 'Novedades, guías y casos de uso de Nuxt CRM.',
+  description: 'Novedades, guías y casos de uso de Clente CRM.',
 })
 </script>
 
@@ -19,7 +19,7 @@ useSeoMeta({
   <UContainer>
     <UPageHeader
       title="Blog"
-      description="Novedades, guías y casos de uso de Nuxt CRM."
+      description="Novedades, guías y casos de uso de Clente CRM."
     />
     <UPageBody>
       <UBlogPosts>

@@ -1,10 +1,10 @@
-# Nuxt CRM
+# Clente CRM
 
 **El CRM Open Source hecho con Nuxt.** Gestiona tus deals, contactos y organizaciones con un tablero Kanban, listas con filtros y vistas guardadas, y agentes IA vía MCP. Autoalojado y gratis.
 
 > Me cansé de pagar por un CRM. Así que hice uno.
 
-- **Sitio y documentación:** https://molavec.github.io/nuxt-crm
+- **Sitio y documentación:** https://molavec.github.io/clente-crm
 - **Stack:** Vue · Nuxt · daisyUI · Drizzle · PostgreSQL
 
 ## Funciones
@@ -20,29 +20,29 @@
 Requisitos: Docker con `compose`. No hace falta Node ni clonar el repositorio.
 
 ```bash
-mkdir nuxt-crm && cd nuxt-crm
-curl -fsSLO https://raw.githubusercontent.com/molavec/nuxt-crm/main/deploy/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/molavec/nuxt-crm/main/deploy/.env.example -o .env
+mkdir clente-crm && cd clente-crm
+curl -fsSLO https://raw.githubusercontent.com/molavec/clente-crm/main/deploy/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/molavec/clente-crm/main/deploy/.env.example -o .env
 # Edita .env: define POSTGRES_PASSWORD y MCP_API_KEY (openssl rand -hex 32)
 docker compose up -d
 ```
 
-Abre http://localhost:3000. Las migraciones y los datos iniciales se aplican solos al arrancar. HTTPS, actualizaciones, respaldos y n8n en la [guía de Docker](https://molavec.github.io/nuxt-crm/docs/despliegue/docker).
+Abre http://localhost:3000. Las migraciones y los datos iniciales se aplican solos al arrancar. HTTPS, actualizaciones, respaldos y n8n en la [guía de Docker](https://molavec.github.io/clente-crm/docs/despliegue/docker).
 
 ## Desarrollo
 
 Requisitos: Node.js 22+, pnpm y Docker.
 
 ```bash
-git clone https://github.com/molavec/nuxt-crm.git
-cd nuxt-crm
+git clone https://github.com/molavec/clente-crm.git
+cd clente-crm
 pnpm install
 cp .env.example .env
 pnpm db:up && pnpm db:migrate && pnpm db:seed
 pnpm dev
 ```
 
-Abre http://localhost:3000. La guía completa está en la [documentación](https://molavec.github.io/nuxt-crm/docs/primeros-pasos/instalacion).
+Abre http://localhost:3000. La guía completa está en la [documentación](https://molavec.github.io/clente-crm/docs/primeros-pasos/instalacion).
 
 ## Estructura
 
@@ -75,4 +75,4 @@ copia junto con este programa en el archivo [LICENSE](LICENSE); si no, consulta
 
 **Términos adicionales (AGPLv3, sección 7b):** consulta [NOTICE](NOTICE). En resumen: las
 versiones que se ofrezcan a usuarios deben conservar el aviso "Código fuente · AGPLv3" con el
-enlace al código, y la atribución "Powered by Nuxt CRM".
+enlace al código, y la atribución "Powered by Clente CRM".

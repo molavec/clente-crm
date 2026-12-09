@@ -1,6 +1,6 @@
 # Conectar un asistente de IA con OAuth en desarrollo
 
-Cómo probar en tu equipo que un asistente de IA (Claude Code, MCP Inspector, claude.ai…) se conecta a nuxtcrm por OAuth, con tu cuenta. La configuración para producción está en [configuracion.md](./configuracion.md#conectar-agentes-ia-mcp) y el detalle del flujo en [tecnico.md](./tecnico.md#oauth-para-mcp).
+Cómo probar en tu equipo que un asistente de IA (Claude Code, MCP Inspector, claude.ai…) se conecta a clentecrm por OAuth, con tu cuenta. La configuración para producción está en [configuracion.md](./configuracion.md#conectar-agentes-ia-mcp) y el detalle del flujo en [tecnico.md](./tecnico.md#oauth-para-mcp).
 
 ## ¿Es posible?
 
@@ -9,7 +9,7 @@ Sí, con el **login activo**. Sin login no hay personas que autoricen, así que 
 Cómo funciona:
 
 1. Agregas la URL `…/mcp` en el asistente, sin clave.
-2. El asistente recibe un 401 y encuentra el servidor OAuth de nuxtcrm.
+2. El asistente recibe un 401 y encuentra el servidor OAuth de clentecrm.
 3. Se registra solo y abre tu navegador.
 4. Entras con tu cuenta y apruebas el acceso.
 5. El asistente recibe un token y lo renueva por su cuenta.
@@ -63,10 +63,10 @@ Para volver al modo sin login, pon `NUXT_PUBLIC_LOGIN_ENABLED=false` y reinicia.
 ### Claude Code
 
 ```bash
-claude mcp add --transport http nuxtcrm-dev http://localhost:3000/mcp
+claude mcp add --transport http clentecrm-dev http://localhost:3000/mcp
 ```
 
-1. Abre Claude Code y escribe `/mcp`. `nuxtcrm-dev` aparece como pendiente de autenticación.
+1. Abre Claude Code y escribe `/mcp`. `clentecrm-dev` aparece como pendiente de autenticación.
 2. Elígelo y selecciona **Authenticate**. Se abre el navegador.
 3. Si no tienes sesión, entra. Verás **Autorizar acceso** con el nombre del cliente. Pulsa **Aprobar**.
 4. El navegador vuelve a Claude Code y el servidor queda conectado, con sus herramientas (`create-lead`, `add-note`, …).
@@ -74,10 +74,10 @@ claude mcp add --transport http nuxtcrm-dev http://localhost:3000/mcp
 Para empezar de nuevo:
 
 ```bash
-claude mcp remove nuxtcrm-dev
+claude mcp remove clentecrm-dev
 ```
 
-Revoca también la conexión en nuxtcrm (ver [Comprueba que funciona](#4-comprueba-que-funciona)).
+Revoca también la conexión en clentecrm (ver [Comprueba que funciona](#4-comprueba-que-funciona)).
 
 ### MCP Inspector
 
@@ -89,9 +89,9 @@ npx @modelcontextprotocol/inspector
 
 1. En la página que abre, elige el transporte **Streamable HTTP** y la URL `http://localhost:3000/mcp`.
 2. Pulsa **Connect** para el flujo completo, o abre los ajustes de autenticación para recorrerlo paso a paso: metadatos, registro del cliente, autorización y canje del código.
-3. Con el token, **List Tools** debe mostrar las herramientas de nuxtcrm.
+3. Con el token, **List Tools** debe mostrar las herramientas de clentecrm.
 
-El Inspector corre en el navegador (`http://localhost:6274`). Funciona porque nuxtcrm responde CORS en `/mcp`, `/.well-known/oauth-*` y `/api/oauth/{register,token}`.
+El Inspector corre en el navegador (`http://localhost:6274`). Funciona porque clentecrm responde CORS en `/mcp`, `/.well-known/oauth-*` y `/api/oauth/{register,token}`.
 
 ### Otros clientes de escritorio
 
@@ -100,7 +100,7 @@ Configura solo la URL, sin `headers`:
 ```json
 {
   "mcpServers": {
-    "nuxtcrm-dev": { "type": "http", "url": "http://localhost:3000/mcp" }
+    "clentecrm-dev": { "type": "http", "url": "http://localhost:3000/mcp" }
   }
 }
 ```
@@ -150,7 +150,7 @@ No lo subas al repositorio si es solo para tu prueba.
 curl https://abc123.ngrok-free.app/.well-known/oauth-protected-resource
 ```
 
-El campo `resource` debe ser `https://abc123.ngrok-free.app/mcp`. nuxtcrm arma las direcciones con el `Host` y el `X-Forwarded-Proto` que recibe.
+El campo `resource` debe ser `https://abc123.ngrok-free.app/mcp`. clentecrm arma las direcciones con el `Host` y el `X-Forwarded-Proto` que recibe.
 
 Si sale `http://localhost:3000/mcp`, el túnel está cambiando el host. Configúralo para que lo conserve; ngrok lo conserva por defecto. Si no, el asistente rechazará los metadatos o fallará con "El recurso pedido no es este servidor MCP".
 
@@ -158,7 +158,7 @@ Si sale `http://localhost:3000/mcp`, el túnel está cambiando el host. Configú
 
 En claude.ai: **Configuración → Conectores → Agregar conector personalizado**. Usa la URL `https://abc123.ngrok-free.app/mcp` y deja vacíos los campos de OAuth (client ID y secreto): el cliente se registra solo.
 
-Al conectar se abre una pestaña con tu túnel. Entra con tu cuenta de nuxtcrm, que tiene su propia sesión en ese dominio, y pulsa **Aprobar**.
+Al conectar se abre una pestaña con tu túnel. Entra con tu cuenta de clentecrm, que tiene su propia sesión en ese dominio, y pulsa **Aprobar**.
 
 Los túneles gratuitos de ngrok muestran una página de aviso la primera vez que se abren en el navegador. Pulsa **Visit Site** y continúa.
 
@@ -167,7 +167,7 @@ Los túneles gratuitos cambian de dirección en cada arranque. Si cambia, el con
 ## 4. Comprueba que funciona
 
 1. Pídele al asistente algo que deje rastro, por ejemplo: *"Agrega una nota al deal X que diga 'prueba OAuth'"*.
-2. Abre ese deal en nuxtcrm: la nota debe estar **firmada por ti**, no por "Agente MCP".
+2. Abre ese deal en clentecrm: la nota debe estar **firmada por ti**, no por "Agente MCP".
 3. Ve a **Configuración → Agentes IA (MCP)**. En **Conexiones** aparece el asistente, con el nombre con que se registró, tipo OAuth y fecha de último uso.
 4. Pulsa **Revocar**. La siguiente petición del asistente recibe un 401, y el asistente debe pedir autorización otra vez (en Claude Code: `/mcp` → **Authenticate**).
 

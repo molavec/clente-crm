@@ -1,6 +1,6 @@
 # Autenticación: guía técnica
 
-Cómo está construida la autenticación de nuxtcrm: el login web de personas y el acceso de agentes IA al servidor MCP. Este documento es para quien programa en el proyecto. La guía para quien instala y configura el servidor está en [configuracion.md](./configuracion.md).
+Cómo está construida la autenticación de clentecrm: el login web de personas y el acceso de agentes IA al servidor MCP. Este documento es para quien programa en el proyecto. La guía para quien instala y configura el servidor está en [configuracion.md](./configuracion.md).
 
 ## Resumen
 
@@ -151,7 +151,7 @@ El callback de nuxt-auth-utils tipa el evento como `RequestEvent` de `nuxt/serve
 ### Flujo
 
 ```text
-Cliente MCP                               nuxtcrm
+Cliente MCP                               clentecrm
   │ POST /mcp (sin token) ──────────────────▶ 401  WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource"
   │ GET /.well-known/oauth-protected-resource ─▶ { resource: …/mcp, authorization_servers: [origen] }
   │ GET /.well-known/oauth-authorization-server ▶ { authorization_endpoint, token_endpoint, registration_endpoint, … }
@@ -258,4 +258,4 @@ Al actualizar el toolkit, hay que comprobar con `curl /.well-known/oauth-protect
   6. `POST /mcp` con el Bearer.
   7. `refresh_token`: el token anterior debe dar 401.
   8. Revocar en `DELETE /api/me/connections/:id` y comprobar el 401.
-- **Cliente real:** `claude mcp add --transport http nuxtcrm http://localhost:3000/mcp` y autorizar desde el navegador. Paso a paso, con MCP Inspector y con túnel para claude.ai, en [probar-oauth-en-desarrollo.md](./probar-oauth-en-desarrollo.md).
+- **Cliente real:** `claude mcp add --transport http clentecrm http://localhost:3000/mcp` y autorizar desde el navegador. Paso a paso, con MCP Inspector y con túnel para claude.ai, en [probar-oauth-en-desarrollo.md](./probar-oauth-en-desarrollo.md).

@@ -2,7 +2,7 @@
 // #############
 // Composables
 // #############
-useHead({ titleTemplate: (title) => (title ? `${title} · nuxtcrm` : 'nuxtcrm') })
+useHead({ titleTemplate: (title) => (title ? `${title} · clentecrm` : 'clentecrm') })
 </script>
 
 <template>

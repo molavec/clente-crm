@@ -176,7 +176,7 @@ export type UserPreferencesPatch = z.infer<typeof userPreferencesPatchSchema>
 // ─── Valores por defecto ───────────────────────────────────────────────────
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  organization: { name: 'Nuxt CRM', logoUrl: '', timezone: 'America/Santiago' },
+  organization: { name: 'Clente CRM', logoUrl: '', timezone: 'America/Santiago' },
   regional: { currency: 'CLP', locale: 'es-CL', language: 'es', dateFormat: 'medium', weekStart: 'monday' },
   deals: {
     defaultPipelineId: null,

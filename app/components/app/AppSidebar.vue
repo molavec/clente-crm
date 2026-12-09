@@ -69,7 +69,7 @@ const sectionLabel = computed(() => SECTIONS.find((s) => s.id === section.value)
 /** Grupo de configuración abierto (/settings/<grupo>). */
 const activeSettingsGroup = computed(() => (section.value === 'settings' ? String(route.params.group ?? '') : null))
 
-/** Nombre de la organización: la última palabra va destacada ("Nuxt CRM" → Nuxt + CRM). */
+/** Nombre de la organización: la última palabra va destacada ("Clente CRM" → Clente + CRM). */
 const brand = computed(() => {
   const words = settings.value.organization.name.split(/\s+/)
   return words.length > 1 ? { start: `${words.slice(0, -1).join(' ')} `, end: words.at(-1)! } : { start: '', end: words[0]! }
@@ -341,7 +341,7 @@ const handleNewPipeline = async () => {
 
         <!-- Atribución y aviso AGPLv3 (secciones 7b y 13, ver NOTICE): deben mantenerse visibles -->
         <footer class="panel-foot">
-          <a href="https://github.com/molavec/nuxt-crm" target="_blank" rel="noopener">Powered by Nuxt CRM</a>
+          <a href="https://github.com/molavec/clente-crm" target="_blank" rel="noopener">Powered by Clente CRM</a>
           · <a :href="sourceUrl" target="_blank" rel="noopener">Código fuente</a>
           · <span title="GNU Affero General Public License v3">AGPLv3</span>
         </footer>
