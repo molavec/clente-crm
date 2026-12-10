@@ -113,7 +113,7 @@ pnpm db:studio      # explorador de la base de datos
 
 ## Reglas
 
-- No versionar `.env`; las variables nuevas se documentan en `.env.example`.
+- No versionar `.env`; las variables nuevas se documentan en `.env.example` (desarrollo) y, si aplican al despliegue con Docker, también en `deploy/.env.example` (con valores vacíos para los secretos).
 - El usuario que realiza una acción se obtiene **solo** con `getCurrentUser(event)` (y `getMcpUser()` en herramientas MCP), de `server/utils/users.ts`. No buscar usuarios por email ni leer la sesión en otros lugares: `getCurrentUser` resuelve el modo sin login (usuario por defecto) y el con login (sesión), y responde 401 si no hay usuario.
 - Login opcional (`NUXT_PUBLIC_LOGIN_ENABLED`): con él, `server/middleware/auth.ts` exige sesión en toda `/api/**` salvo `/api/auth/**` y los endpoints OAuth públicos. Una ruta pública nueva se agrega a su lista `PUBLIC_API`, y una página pública a `PUBLIC_PAGES` de `app/middleware/auth.global.ts`.
 - Tokens, códigos y secretos OAuth se guardan solo como hash (`hashToken`) y se comparan con `safeEqual` (`server/utils/oauth.service.ts`).
