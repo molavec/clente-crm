@@ -156,7 +156,7 @@ const handleNewPipeline = async () => {
   <div class="sidebar">
     <!-- Riel: secciones -->
     <nav class="rail" aria-label="Secciones">
-      <NuxtLink to="/deals" class="logo" :aria-label="settings.organization.name">{{ initials(settings.organization.name).slice(0, 1) }}</NuxtLink>
+      <NuxtLink to="/deals" class="logo" :aria-label="settings.organization.name"><img src="/clente-logo-white.svg" alt=""></NuxtLink>
 
       <ul class="rail-list">
         <li v-for="s in SECTIONS" :key="s.id">
@@ -236,7 +236,7 @@ const handleNewPipeline = async () => {
     <aside class="panel bg-base-100" :class="{ 'is-closed': !panelOpen }">
       <div class="panel-inner">
         <header class="panel-head">
-          <NuxtLink to="/deals" class="brand"><img src="/clente-logo.svg" alt="" class="brand-logo logo-light"><img src="/clente-logo-white.svg" alt="" class="brand-logo logo-dark">{{ brand.start }}<span class="text-primary">{{ brand.end }}</span></NuxtLink>
+          <NuxtLink to="/deals" class="brand">{{ brand.start }}<span class="text-primary">{{ brand.end }}</span></NuxtLink>
           <button type="button" class="btn btn-ghost btn-square btn-xs panel-hide" aria-label="Ocultar panel" @click="panelOpen = false">
             <IconChevronLeft class="icon icon-sm" />
           </button>
@@ -387,11 +387,11 @@ const handleNewPipeline = async () => {
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: 0.75rem;
-  background: var(--color-primary);
-  color: var(--color-primary-content);
-  font-size: 1.0625rem;
-  font-weight: 800;
+}
+
+.logo img {
+  width: 100%;
+  height: 100%;
 }
 
 .rail-list {
@@ -405,7 +405,13 @@ const handleNewPipeline = async () => {
   margin-top: auto;
 }
 
-/* Menú Cuenta: el summary se ve como un ítem más del riel */
+/* Menú Cuenta: el summary se ve como un ítem más del riel
+   (dropdown es inline-block: sin ancho completo queda corrido) */
+.user-menu {
+  display: block;
+  width: 100%;
+}
+
 .user-menu summary {
   list-style: none;
 }
@@ -538,12 +544,6 @@ const handleNewPipeline = async () => {
   font-weight: 600;
   letter-spacing: -0.02em;
   white-space: nowrap;
-}
-
-.brand-logo {
-  width: 1.75rem;
-  height: 1.75rem;
-  flex-shrink: 0;
 }
 
 .section-title {
