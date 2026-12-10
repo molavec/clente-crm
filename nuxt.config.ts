@@ -6,6 +6,16 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: ['@nuxtjs/mcp-toolkit', 'nuxt-auth-utils'],
   css: ['~/assets/css/main.css'],
+  app: {
+    head: {
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/clente-logo.svg' },
+        { rel: 'icon', type: 'image/png', sizes: '512x512', href: '/clente-logo-512.png' },
+        { rel: 'alternate icon', href: '/favicon.ico' },
+        { rel: 'apple-touch-icon', href: '/clente-logo-256.png' },
+      ],
+    },
+  },
   routeRules: {
     '/': { redirect: '/deals' },
   },

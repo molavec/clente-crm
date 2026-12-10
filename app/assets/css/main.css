@@ -236,3 +236,26 @@ devframes-onboard {
   font-weight: 500;
   opacity: 0.55;
 }
+
+/* Logo: versión de color en tema claro y blanca en oscuro (elegido o, sin elección, el del sistema) */
+.logo-dark {
+  display: none;
+}
+
+[data-theme="crm-dark"] .logo-light {
+  display: none;
+}
+
+[data-theme="crm-dark"] .logo-dark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .logo-light {
+    display: none;
+  }
+
+  :root:not([data-theme]) .logo-dark {
+    display: block;
+  }
+}

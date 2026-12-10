@@ -236,7 +236,7 @@ const handleNewPipeline = async () => {
     <aside class="panel bg-base-100" :class="{ 'is-closed': !panelOpen }">
       <div class="panel-inner">
         <header class="panel-head">
-          <NuxtLink to="/deals" class="brand">{{ brand.start }}<span class="text-primary">{{ brand.end }}</span></NuxtLink>
+          <NuxtLink to="/deals" class="brand"><img src="/clente-logo.svg" alt="" class="brand-logo logo-light"><img src="/clente-logo-white.svg" alt="" class="brand-logo logo-dark">{{ brand.start }}<span class="text-primary">{{ brand.end }}</span></NuxtLink>
           <button type="button" class="btn btn-ghost btn-square btn-xs panel-hide" aria-label="Ocultar panel" @click="panelOpen = false">
             <IconChevronLeft class="icon icon-sm" />
           </button>
@@ -531,10 +531,19 @@ const handleNewPipeline = async () => {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   font-size: 1.125rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   white-space: nowrap;
+}
+
+.brand-logo {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
 }
 
 .section-title {

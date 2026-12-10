@@ -9,6 +9,14 @@ export default defineNuxtConfig({
   app: {
     // En GitHub Pages de repositorio el sitio vive bajo /<repo>/.
     baseURL: process.env.NUXT_APP_BASE_URL || '/',
+    head: {
+      // Docus enlaza /favicon.ico sin la ruta base: este (SVG) va con ella
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: `${process.env.NUXT_APP_BASE_URL || '/'}clente-logo.svg` },
+        { rel: 'icon', type: 'image/png', sizes: '512x512', href: `${process.env.NUXT_APP_BASE_URL || '/'}clente-logo-512.png` },
+        { rel: 'apple-touch-icon', href: `${process.env.NUXT_APP_BASE_URL || '/'}clente-logo-256.png` },
+      ],
+    },
   },
   site: {
     name: 'clentecrm',

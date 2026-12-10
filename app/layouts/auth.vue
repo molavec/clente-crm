@@ -11,7 +11,7 @@ const { sourceUrl } = useRuntimeConfig().public
   <div class="auth-layout bg-base-200">
     <main class="auth-main">
       <p class="brand">
-        <span class="brand-mark">N</span>
+        <img src="/clente-logo.svg" alt="" class="brand-logo logo-light"><img src="/clente-logo-white.svg" alt="" class="brand-logo logo-dark">
         Clente <span class="text-primary">CRM</span>
       </p>
       <div class="card bg-base-100 shadow-sm w-full">
@@ -55,15 +55,9 @@ const { sourceUrl } = useRuntimeConfig().public
   font-weight: 700;
 }
 
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius-field);
-  background: var(--color-primary);
-  color: var(--color-primary-content);
-  font-size: 1.125rem;
+.brand-logo {
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
 .auth-footer {
