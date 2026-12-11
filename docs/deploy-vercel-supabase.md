@@ -8,7 +8,7 @@ Cómo tener **tu propio Clente CRM** en internet, con tus datos reales, usando V
 
 - **Vercel** compila y sirve la app. Cada push a `main` de tu repositorio genera un despliegue nuevo.
 - **Supabase** guarda los datos. La app se conecta por su *transaction pooler*. Cuando la app corre en Vercel, usa una conexión por instancia y sin *prepared statements* (`server/utils/db.ts`).
-- **Migraciones automáticas:** el script `vercel-build` corre `server/database/deploy-migrate.ts` antes de `nuxt build`. Aplica las migraciones pendientes y crea los datos iniciales (pipeline, usuario por defecto). Solo corre en el entorno *Production* y solo si existe `MIGRATION_DATABASE_URL`. Si una migración falla, el despliegue falla y la versión anterior sigue en línea.
+- **Migraciones automáticas** (por qué en el build y no al arrancar: `docs/migraciones.md`): el script `vercel-build` corre `server/database/deploy-migrate.ts` antes de `nuxt build`. Aplica las migraciones pendientes y crea los datos iniciales (pipeline, usuario por defecto). Solo corre en el entorno *Production* y solo si existe `MIGRATION_DATABASE_URL`. Si una migración falla, el despliegue falla y la versión anterior sigue en línea.
 
 ## 1. Supabase
 
