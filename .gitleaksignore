@@ -1,0 +1,4 @@
+# Falsos positivos revisados: valores de ejemplo en la documentación
+6d269dd397ffa825c036c72823a22c3987d5d808:docs/auth/probar-oauth-en-desarrollo.md:generic-api-key:35
+6d269dd397ffa825c036c72823a22c3987d5d808:landing/content/docs/6.autenticacion/7.probar-en-desarrollo.md:generic-api-key:31
+39eb9f88da6adbf117ef9903e4acf4a250f62afc:docs/auth/tecnico.md:curl-auth-header:250
