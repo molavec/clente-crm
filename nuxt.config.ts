@@ -49,6 +49,9 @@ export default defineNuxtConfig({
     // NUXT_AUTO_MIGRATE=true / NUXT_MIGRATIONS_DIR. En desarrollo: pnpm db:migrate y db:seed.
     autoMigrate: false,
     migrationsDir: 'server/database/migrations',
+    // Conexión para serverless (una por instancia, sin prepared statements): NUXT_DB_SERVERLESS=true.
+    // En Vercel se activa sola (server/utils/db.ts).
+    dbServerless: false,
     // Demo pública (docs/demo-vercel.md): NUXT_DEMO_MODE=true desactiva /mcp y habilita
     // GET /api/demo/reset, protegido con CRON_SECRET o NUXT_CRON_SECRET (Vercel Cron lo envía como Bearer).
     demoMode: false,

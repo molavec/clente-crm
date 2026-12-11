@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "nuxt build",
+    "vercel-build": "tsx server/database/deploy-migrate.ts && nuxt build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
@@ -15,6 +16,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx --env-file=.env server/database/seed.ts",
+    "db:migrate-deploy": "tsx --env-file-if-exists=.env server/database/deploy-migrate.ts",
     "db:seed-demo": "tsx --env-file-if-exists=.env server/database/seed-demo.ts",
     "landing:dev": "pnpm --filter landing dev",
     "landing:generate": "pnpm --filter landing generate"
