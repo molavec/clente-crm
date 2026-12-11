@@ -119,4 +119,5 @@ pnpm db:studio      # explorador de la base de datos
 - Tokens, códigos y secretos OAuth se guardan solo como hash (`hashToken`) y se comparan con `safeEqual` (`server/utils/oauth.service.ts`).
 - `useFetch` devuelve datos con reactividad superficial (`deep: false` por defecto en Nuxt 4). Si el componente modifica esos datos por dentro (p. ej. drag & drop), usar `deep: true`.
 - En las rutas de `server/api/`, validar con `readBodyAs(event, schema)` y `routeParamsAs(event, schema)` (`server/utils/validation.ts`), no con `readValidatedBody` / `getValidatedRouterParams` de h3: estos re-envuelven el error como "Validation Error" y el mensaje legible se pierde.
+- Demo pública (`NUXT_DEMO_MODE`, Vercel + Neon): ver `docs/demo-vercel.md`. Si agregas una tabla, súmala a `RESET_TABLES` y, si hace falta, a los datos de `server/database/demo-data.ts`.
 - Los cambios de esquema se hacen en `server/database/schema.ts` y se aplican con `db:generate` + `db:migrate` (no mezclar con `db:push`).

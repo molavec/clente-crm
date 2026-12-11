@@ -1,4 +1,4 @@
-// Estado del arranque (server/plugins/bootstrap.ts): /api/health responde 503 hasta que termine.
+// Estado del arranque (server/plugins/bootstrap.ts): /api/health responde 503 (Service Unavailable) hasta que termine.
 
 let ready = false
 let startupError: string | null = null

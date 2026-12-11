@@ -49,6 +49,10 @@ export default defineNuxtConfig({
     // NUXT_AUTO_MIGRATE=true / NUXT_MIGRATIONS_DIR. En desarrollo: pnpm db:migrate y db:seed.
     autoMigrate: false,
     migrationsDir: 'server/database/migrations',
+    // Demo pública (docs/demo-vercel.md): NUXT_DEMO_MODE=true desactiva /mcp y habilita
+    // GET /api/demo/reset, protegido con CRON_SECRET o NUXT_CRON_SECRET (Vercel Cron lo envía como Bearer).
+    demoMode: false,
+    cronSecret: '',
     login: {
       // Quién puede registrarse (o entrar con Google): dominios '@empresa.cl' o emails, separados por coma.
       // NUXT_LOGIN_ALLOWED_EMAILS. Vacío: nadie se registra solo (los usuarios se crean con el seed).
@@ -62,6 +66,8 @@ export default defineNuxtConfig({
       // Login: NUXT_PUBLIC_LOGIN_ENABLED=true. Sin él, la app es de un solo usuario (DEFAULT_USER_EMAIL).
       // (`auth` está tomado por nuxt-auth-utils)
       login: { enabled: false },
+      // Banner "demo pública" (NUXT_PUBLIC_DEMO_MODE=true, junto con NUXT_DEMO_MODE)
+      demoMode: false,
       // Enlace "Código fuente" (AGPLv3, sección 13). Si modificas la app y la ofreces a
       // terceros, apunta NUXT_PUBLIC_SOURCE_URL a tu propio repositorio.
       sourceUrl: 'https://github.com/molavec/clente-crm',

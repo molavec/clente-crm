@@ -14,6 +14,9 @@ const bearerToken = (header: string | undefined) => (header?.startsWith('Bearer 
 
 export default defineMcpHandler({
   middleware: async (event) => {
+    // Demo pública: sin MCP (cualquiera podría escribir con la clave)
+    if (isDemoMode()) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+
     const token = bearerToken(getHeader(event, 'authorization'))
     const key = staticKey()
 

@@ -30,6 +30,8 @@ watch(() => route.fullPath, () => (drawerOpen.value = false))
         <span class="font-semibold ml-2">{{ settings.organization.name }}</span>
       </header>
 
+      <AppDemoBanner />
+
       <main class="content">
         <slot />
       </main>

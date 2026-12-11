@@ -1,8 +1,8 @@
 // Con login activo, toda la API pide sesión (getCurrentUser responde 401 sin ella).
 // Quedan fuera el login mismo y los endpoints OAuth que usan los clientes MCP sin cookie.
-// /mcp no pasa por aquí: valida su Bearer en server/mcp/index.ts.
+// /api/demo/reset valida su propio Bearer (CRON_SECRET). /mcp no pasa por aquí: valida su Bearer en server/mcp/index.ts.
 
-const PUBLIC_API = ['/api/health', '/api/auth/', '/api/_auth/', '/api/oauth/register', '/api/oauth/token']
+const PUBLIC_API = ['/api/health', '/api/auth/', '/api/_auth/', '/api/oauth/register', '/api/oauth/token', '/api/demo/reset']
 
 export default defineEventHandler(async (event) => {
   if (!isAuthEnabled()) return
