@@ -75,10 +75,10 @@ Abre la app. Te lleva a `/login`; entra con el email y la contraseña del paso a
 | Regla | Permite |
 | --- | --- |
 | `@miempresa.cl` | Cualquier email de ese dominio |
-| `ana@gmail.com` | Solo ese email |
+| `ana@example.com` | Solo ese email |
 | *(vacío)* | Nadie: la página de registro no aparece |
 
-Ejemplo: `NUXT_LOGIN_ALLOWED_EMAILS=@miempresa.cl,@socio.com,ana@gmail.com`
+Ejemplo: `NUXT_LOGIN_ALLOWED_EMAILS=@miempresa.cl,@socio.com,ana@example.com`
 
 Las personas permitidas se registran en `/signup` (enlace "Regístrate" en la pantalla de login) con nombre, email y una contraseña de al menos 10 caracteres. La misma lista decide quién puede crear una cuenta nueva entrando con Google.
 
