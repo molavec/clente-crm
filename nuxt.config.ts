@@ -32,6 +32,12 @@ export default defineNuxtConfig({
     'nitro:config'(config) {
       config.handlers = config.handlers?.filter((h) => !(h?.route?.includes('/.well-known/') && String(h.handler).includes('oauth-metadata')))
     },
+    // Los demos de diseño y tutoriales (app/pages/demo) solo existen en desarrollo: no llegan a ningún despliegue
+    'pages:extend'(pages) {
+      if (process.env.NODE_ENV !== 'production') return
+      const keep = pages.filter((page) => !page.path.startsWith('/demo'))
+      pages.splice(0, pages.length, ...keep)
+    },
   },
   vue: {
     compilerOptions: {
