@@ -26,6 +26,10 @@ export default defineNuxtConfig({
   robots: {
     robotsTxt: !process.env.NUXT_APP_BASE_URL || process.env.NUXT_APP_BASE_URL === '/',
   },
+  // La guía "Vercel + Supabase" se dividió en Vercel y Base de datos: conserva los enlaces viejos
+  routeRules: {
+    '/docs/despliegue/servidor/vercel-supabase': { redirect: `${(process.env.NUXT_APP_BASE_URL || '/').replace(/\/$/, '')}/docs/despliegue/servidor/vercel` },
+  },
   nitro: {
     preset: 'github_pages',
   },

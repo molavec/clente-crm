@@ -2,7 +2,7 @@
 
 Cómo publicar una demo gratuita de Clente CRM **sin login**, con datos de prueba que se reinician cada día.
 
-> ¿Quieres tu propio CRM con datos reales? Ver [Vercel + Supabase](https://molavec.github.io/clente-crm/docs/despliegue/servidor/vercel-supabase).
+> ¿Quieres tu propio CRM con datos reales? Ver [Vercel](https://molavec.github.io/clente-crm/docs/despliegue/servidor/vercel).
 >
 > Este documento no contiene secretos: solo nombres de variables. Los valores viven en los paneles de Vercel y Neon.
 
