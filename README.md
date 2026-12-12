@@ -27,7 +27,7 @@ curl -fsSL https://raw.githubusercontent.com/molavec/clente-crm/main/deploy/.env
 docker compose up -d
 ```
 
-Abre http://localhost:3000. Las migraciones y los datos iniciales se aplican solos al arrancar. HTTPS, actualizaciones, respaldos y n8n en la [guía de Docker](https://molavec.github.io/clente-crm/docs/despliegue/docker).
+Abre http://localhost:3000. Las migraciones y los datos iniciales se aplican solos al arrancar. HTTPS, actualizaciones, respaldos y n8n en la [guía de Docker](https://molavec.github.io/clente-crm/docs/despliegue/servidor/docker).
 
 ## Desarrollo
 
@@ -42,7 +42,7 @@ pnpm db:up && pnpm db:migrate && pnpm db:seed
 pnpm dev
 ```
 
-Abre http://localhost:3000. La guía completa está en la [documentación](https://molavec.github.io/clente-crm/docs/primeros-pasos/instalacion).
+Abre http://localhost:3000. La guía completa está en la [documentación](https://molavec.github.io/clente-crm/docs/desarrolladores/primeros-pasos/entorno-de-desarrollo).
 
 ## Estructura
 

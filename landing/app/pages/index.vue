@@ -16,6 +16,7 @@ useSeoMeta({
     <LandingDeals />
     <LandingContacts />
     <LandingCompanies />
+    <LandingDemo />
     <LandingMcp />
     <LandingPoweredBy />
     <LandingOpenSource />

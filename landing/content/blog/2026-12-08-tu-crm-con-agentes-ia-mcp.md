@@ -24,4 +24,4 @@ Las acciones quedan firmadas por el usuario **Agente MCP**, así siempre sabes q
 
 El agente consulta las etapas, busca a Acme, crea el deal y agrega la nota.
 
-Más detalles en [Conectar un agente](/docs/agentes-ia/conectar-un-agente).
+Más detalles en [Conectar un agente](/docs/usuarios/agentes-ia/conectar-un-agente).

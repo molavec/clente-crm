@@ -32,7 +32,7 @@ const TOOLS = [
           </li>
         </ul>
         <UButton
-          to="/docs/agentes-ia/conectar-un-agente"
+          :to="DOCS.mcp"
           class="mt-8"
           variant="subtle"
           trailing-icon="i-lucide-arrow-right"

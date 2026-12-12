@@ -19,7 +19,7 @@
       </p>
       <div class="mt-9 flex flex-wrap justify-center gap-3">
         <UButton
-          to="/docs/primeros-pasos/instalacion"
+          :to="DOCS.install"
           size="xl"
           trailing-icon="i-lucide-arrow-right"
           label="Empezar gratis"

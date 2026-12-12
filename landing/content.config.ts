@@ -1,6 +1,6 @@
 import { defineCollection, defineContentConfig, z } from '@nuxt/content'
 
-// Docus define las colecciones `landing` (content/index.md) y `docs` (content/docs/**).
+// Docus define las colecciones `landing` (content/index.md) y `docs` (content/docs/**: una pestaña por carpeta de primer nivel).
 // Aquí solo se agrega el blog.
 export default defineContentConfig({
   collections: {

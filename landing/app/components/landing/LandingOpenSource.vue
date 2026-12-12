@@ -31,7 +31,7 @@ const PROMISES = [
         label="Dale una estrella en GitHub"
       />
       <UButton
-        to="/docs/primeros-pasos/instalacion"
+        :to="DOCS.install"
         size="lg"
         color="neutral"
         variant="outline"

@@ -12,6 +12,11 @@ Guía para agentes de IA que trabajan en este repositorio.
 - **Gestor de paquetes:** `pnpm` (no usar npm ni yarn).
 - **Plan de referencia:** `docs/init-plan.md`, organizado en fases. Revisa en qué fase está el trabajo antes de implementar.
 
+## Documentación
+
+- `landing/content/docs/`: fuente única de la documentación publicada, en tres pestañas: `1.usuarios/`, `2.despliegue/` y `3.desarrolladores/`. Si un cambio afecta cómo se usa, se despliega o se programa, actualízala.
+- `docs/`: planificación, borradores y operación interna del mantenedor (ver `docs/README.md`). No dupliques ahí lo publicado.
+
 ## Estructura (Nuxt 4)
 
 ```text
@@ -120,5 +125,5 @@ pnpm db:studio      # explorador de la base de datos
 - `useFetch` devuelve datos con reactividad superficial (`deep: false` por defecto en Nuxt 4). Si el componente modifica esos datos por dentro (p. ej. drag & drop), usar `deep: true`.
 - En las rutas de `server/api/`, validar con `readBodyAs(event, schema)` y `routeParamsAs(event, schema)` (`server/utils/validation.ts`), no con `readValidatedBody` / `getValidatedRouterParams` de h3: estos re-envuelven el error como "Validation Error" y el mensaje legible se pierde.
 - Demo pública (`NUXT_DEMO_MODE`, Vercel + Neon): ver `docs/demo-vercel.md`. Si agregas una tabla, súmala a `RESET_TABLES` y, si hace falta, a los datos de `server/database/demo-data.ts`. Las migraciones nuevas no se aplican solas en Neon: hay que correrlas con `.env.demo` (ver el doc).
-- Producción en Vercel + Supabase: ver `docs/deploy-vercel-supabase.md`. El script `vercel-build` aplica las migraciones (`server/database/deploy-migrate.ts`) con `MIGRATION_DATABASE_URL`; una migración nueva debe poder convivir unos minutos con el código anterior.
-- Los cambios de esquema se hacen en `server/database/schema.ts` y se aplican con `db:generate` + `db:migrate` (no mezclar con `db:push`). Quién migra en cada entorno: `docs/migraciones.md`.
+- Producción en Vercel + Supabase: ver `landing/content/docs/2.despliegue/2.servidor/3.vercel-supabase.md`. El script `vercel-build` aplica las migraciones (`server/database/deploy-migrate.ts`) con `MIGRATION_DATABASE_URL`; una migración nueva debe poder convivir unos minutos con el código anterior.
+- Los cambios de esquema se hacen en `server/database/schema.ts` y se aplican con `db:generate` + `db:migrate` (no mezclar con `db:push`). Quién migra en cada entorno: `landing/content/docs/2.despliegue/2.servidor/4.migraciones.md`.

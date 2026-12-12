@@ -20,4 +20,4 @@ Clente CRM nace de una idea simple: la mayoría de los equipos pequeños solo ne
 
 Corre con Nuxt y PostgreSQL. Tus datos quedan en tu servidor.
 
-¿Quieres probarlo? Sigue la [guía de instalación](/docs/primeros-pasos/instalacion).
+¿Quieres probarlo? Sigue la [guía de instalación](/docs/despliegue/servidor/docker).

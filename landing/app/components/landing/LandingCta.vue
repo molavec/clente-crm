@@ -8,7 +8,7 @@
           variant="subtle"
           class="cta"
           :links="[
-            { label: 'Empezar ahora', to: '/docs/primeros-pasos/instalacion', size: 'xl', trailingIcon: 'i-lucide-arrow-right' },
+            { label: 'Empezar ahora', to: DOCS.install, size: 'xl', trailingIcon: 'i-lucide-arrow-right' },
           ]"
         />
       </LandingReveal>

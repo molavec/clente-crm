@@ -9,7 +9,7 @@ const route = useRoute()
 // #############
 const items = computed(() => [
   { label: 'Home', to: '/', active: route.path === '/' },
-  { label: 'Docs', to: '/docs/primeros-pasos/introduccion', active: route.path.startsWith('/docs') },
+  { label: 'Docs', to: DOCS.intro, active: route.path.startsWith('/docs') },
   { label: 'Blog', to: '/blog', active: route.path.startsWith('/blog') },
 ])
 </script>
