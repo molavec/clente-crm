@@ -71,11 +71,14 @@ const visibleDeals = computed(() =>
 /** Iniciales del responsable de cada deal, por id de usuario. */
 const ownerInitials = computed(() => new Map(users.value.map((u) => [u.id, initials(u.name)])))
 
-/** Monto de cada etapa y su proporción respecto de la etapa con más monto (barra del carril). */
+/**
+ * Monto de cada etapa y su proporción del total en juego (barra del carril).
+ * El total suma las etapas visibles salvo las perdidas (incluye las ganadas); las perdidas no llevan barra.
+ */
 const totals = computed(() => {
   const sums = new Map([...visibleDeals.value].map(([id, deals]) => [id, sumValues(deals)]))
-  const max = Math.max(1, ...sums.values())
-  return new Map([...sums].map(([id, total]) => [id, { total, share: total / max }]))
+  const inPlay = props.stages.reduce((acc, stage) => (stage.outcome === 'lost' ? acc : acc + (sums.get(stage.id) ?? 0)), 0)
+  return new Map([...sums].map(([id, total]) => [id, { total, share: inPlay ? total / inPlay : 0 }]))
 })
 
 // #############
@@ -219,7 +222,7 @@ const handleToggle = (stage: BoardStage) => {
             <span class="lane-probability" title="Probabilidad de cierre">{{ stage.probability }}%</span>
           </div>
           <div class="lane-share">
-            <span class="share-bar"><span :style="{ width: `${(totals.get(stage.id)?.share ?? 0) * 100}%` }" /></span>
+            <span v-if="stage.outcome !== 'lost'" class="share-bar"><span :style="{ width: `${(totals.get(stage.id)?.share ?? 0) * 100}%` }" /></span>
             <span class="lane-total">{{ formatMoney(totals.get(stage.id)?.total ?? 0) }}</span>
           </div>
         </header>
@@ -366,6 +369,7 @@ const handleToggle = (stage: BoardStage) => {
 }
 
 .lane-total {
+  margin-left: auto; /* a la derecha también sin barra (etapas perdidas) */
   font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
