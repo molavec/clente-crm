@@ -9,6 +9,10 @@ import { VueDraggable, type SortableEvent } from 'vue-draggable-plus'
 // #############
 const POSITION_GAP = 1000
 const ONE_YEAR = 60 * 60 * 24 * 365
+/** En touch, mantener presionado este tiempo (ms) antes de arrastrar: así deslizar sobre una tarjeta desplaza el tablero. */
+const TOUCH_DRAG_DELAY = 300
+/** Píxeles que el dedo puede moverse durante la espera sin cancelar el arrastre. */
+const TOUCH_START_THRESHOLD = 5
 
 // #############
 // Props & emits
@@ -226,7 +230,12 @@ const handleToggle = (stage: BoardStage) => {
             group="deals"
             :animation="150"
             :disabled="spaceHeld"
+            :delay="TOUCH_DRAG_DELAY"
+            :delay-on-touch-only="true"
+            :touch-start-threshold="TOUCH_START_THRESHOLD"
             ghost-class="ghost"
+            chosen-class="is-chosen"
+            drag-class="is-dragging"
             class="dropzone"
             @add="(evt: SortableEvent) => handleDrop(evt, stage)"
             @update="(evt: SortableEvent) => handleDrop(evt, stage)"
@@ -270,7 +279,8 @@ const handleToggle = (stage: BoardStage) => {
   display: flex;
   flex: 0 0 17.5rem;
   flex-direction: column;
-  max-height: calc(100dvh - 13.5rem);
+  /* Alto fijo: todos los carriles llegan abajo y la zona de soltar los ocupa enteros */
+  height: calc(100dvh - 13.5rem);
   border-radius: var(--radius-box);
   background: color-mix(in oklab, var(--color-base-300) 45%, transparent);
 }
@@ -365,28 +375,34 @@ const handleToggle = (stage: BoardStage) => {
   flex: 1;
 }
 
+/* Columna flex: la zona de soltar crece hasta el fondo del carril */
+
 /* La línea vertical cae en el padding del carril, no sobre las tarjetas */
 .lane-scroll :deep(.lane-viewport) {
   position: relative;
+  display: flex;
+  flex-direction: column;
   padding: 0.25rem 0.625rem 0.75rem;
 }
 
+/* Borde sutil: marca dónde se puede soltar un deal */
 .dropzone {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 0.5rem;
   min-height: 5rem;
+  padding: 0.375rem;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box);
 }
 
 /* Sin deals: el aviso se superpone a la zona de soltar, que sigue recibiendo el arrastre */
 .empty {
   position: absolute;
-  inset: 0.25rem 0.625rem auto;
-  height: 5rem;
+  inset: 0.25rem 0.625rem 0.75rem;
   display: grid;
   place-items: center;
-  border: 1px dashed var(--color-base-300);
-  border-radius: var(--radius-field);
   font-size: 0.75rem;
   opacity: 0.5;
   pointer-events: none;
@@ -489,5 +505,12 @@ const handleToggle = (stage: BoardStage) => {
 /* ghost-class se aplica a un elemento de DealCard: :deep para alcanzarlo desde scoped */
 .dropzone :deep(.ghost) {
   opacity: 0.4;
+}
+
+/* Tarjeta tomada (en touch, tras la espera) y la copia que sigue al puntero */
+.dropzone :deep(.is-chosen),
+.dropzone :deep(.is-dragging) {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary), 0 8px 24px color-mix(in oklab, var(--color-primary) 45%, transparent);
 }
 </style>
