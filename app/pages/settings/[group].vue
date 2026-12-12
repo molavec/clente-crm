@@ -15,7 +15,9 @@ const preferences = useUserPreferences()
 // La respuesta del PATCH ya actualiza la caché: no hace falta recargar
 const { busy, run } = useAction(() => Promise.resolve())
 
-definePageMeta({ validate: (r) => isSettingsGroup(r.params.group) })
+definePageMeta({
+  validate: (r) => getSettingsGroups(useRuntimeConfig().public.login.enabled).some((g) => g.id === r.params.group),
+})
 
 // #############
 // Constantes
@@ -112,8 +114,10 @@ const handleAddLostReason = () => {
 
     <!-- Conexiones: fuera del formulario (cada acción se guarda al instante, sin "Guardar") -->
     <SettingsConnections v-if="groupId === 'mcp'" />
+    <!-- Mi cuenta: tiene su propio formulario -->
+    <SettingsPassword v-if="groupId === 'account'" />
 
-    <form class="settings-form" @submit.prevent="handleSave">
+    <form v-else class="settings-form" @submit.prevent="handleSave">
       <!-- Organización -->
       <template v-if="groupId === 'organization'">
         <SettingsSection title="Identidad">

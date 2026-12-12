@@ -214,6 +214,8 @@ export const viewUpdateSchema = z.object({
 
 const loginEmail = z.string().trim().toLowerCase().pipe(z.email('Email inválido'))
 
+const newPassword = z.string().min(10, 'La contraseña debe tener al menos 10 caracteres').max(200)
+
 export const loginSchema = z.object({
   email: loginEmail,
   password: z.string().min(1, 'Escribe tu contraseña').max(200),
@@ -222,11 +224,23 @@ export const loginSchema = z.object({
 export const signupSchema = z.object({
   name: z.string().trim().min(1, 'Escribe tu nombre').max(120),
   email: loginEmail,
-  password: z.string().min(10, 'La contraseña debe tener al menos 10 caracteres').max(200),
+  password: newPassword,
+})
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().max(200).default(''),
+  password: newPassword,
+})
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1).max(200),
+  password: newPassword,
 })
 
 export type LoginInput = z.infer<typeof loginSchema>
 export type SignupInput = z.infer<typeof signupSchema>
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>
 
 // ─── OAuth para clientes MCP ────────────────────────────────────────────────
 // Nombres de campo de OAuth (snake_case): así los envían los clientes.

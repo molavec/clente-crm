@@ -41,10 +41,20 @@ async function findActiveUserById(id: string) {
 }
 
 /**
+ * Usuario de la sesión; null si ya no vale: no existe, está desactivado o cambió su
+ * contraseña después de abrirla. Fuera de getCurrentUser solo lo usa el plugin de sesión.
+ */
+export async function findSessionUser(session: { user?: { id?: string }, loggedInAt?: number }) {
+  const user = session.user?.id ? await findActiveUserById(session.user.id) : null
+  const isStale = !!user?.passwordChangedAt && (session.loggedInAt ?? 0) < user.passwordChangedAt.getTime()
+  return isStale ? null : user
+}
+
+/**
  * Usuario que realiza la acción. Es el ÚNICO punto que resuelve al usuario de una
  * petición: el resto del código no debe buscar usuarios por su cuenta.
  * - Sin login: el usuario por defecto (DEFAULT_USER_EMAIL).
- * - Con login: el de la sesión, si sigue existiendo y no está desactivado; si no, 401
+ * - Con login: el de la sesión, si sigue existiendo, no está desactivado y no cambió su contraseña después; si no, 401
  *   (y se borra la sesión, así el cliente vuelve al login).
  * Se resuelve una vez por petición (event.context.currentUser).
  */
@@ -56,7 +66,7 @@ export async function getCurrentUser(event: H3Event) {
   }
 
   const session = await getUserSession(event)
-  const user = session.user?.id ? await findActiveUserById(session.user.id) : null
+  const user = await findSessionUser(session)
   if (!user) {
     if (session.user) await clearUserSession(event)
     throw createError({ statusCode: 401, statusMessage: 'Inicia sesión para continuar.' })

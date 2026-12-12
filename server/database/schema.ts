@@ -128,6 +128,11 @@ export const users = pgTable('users', {
   preferences: jsonb('preferences').$type<UserPreferencesPatch>().default(sql`'{}'::jsonb`).notNull(),
   // Login (solo con NUXT_PUBLIC_LOGIN_ENABLED): hash scrypt de nuxt-auth-utils; null = sin contraseña
   passwordHash: text('password_hash'),
+  // Las sesiones abiertas antes de este momento dejan de valer
+  passwordChangedAt: timestamp('password_changed_at'),
+  // Enlace de restablecimiento vigente (uno por persona): solo el hash sha256 del token
+  resetTokenHash: text('reset_token_hash'),
+  resetTokenExpiresAt: timestamp('reset_token_expires_at'),
   // Cuenta de Google enlazada (claim `sub`): se enlaza por él y no solo por email
   googleSub: text('google_sub'),
   // Desactivado: no puede iniciar sesión ni usar sus tokens

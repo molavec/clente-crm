@@ -233,6 +233,7 @@ export const SETTINGS_GROUPS = [
   { id: 'organization', scope: 'app', label: 'Organización', description: 'Nombre y datos de la empresa que usa el CRM.' },
   { id: 'regional', scope: 'app', label: 'Regional', description: 'Moneda, formato de números y fechas, idioma.' },
   { id: 'appearance', scope: 'user', label: 'Apariencia', description: 'Tema y diseño. Solo para ti.' },
+  { id: 'account', scope: 'user', label: 'Mi cuenta', description: 'Tu contraseña. Solo para ti.', requiresLogin: true },
   { id: 'deals', scope: 'app', label: 'Deals y pipelines', description: 'Valores iniciales del tablero y de los pipelines nuevos.' },
   { id: 'contacts', scope: 'app', label: 'Contactos', description: 'Reglas de los formularios de contactos.' },
   { id: 'mcp', scope: 'app', label: 'Agentes IA (MCP)', description: 'Acceso de los agentes IA al CRM.' },
@@ -240,5 +241,9 @@ export const SETTINGS_GROUPS = [
 ] as const
 
 export type SettingsGroupId = (typeof SETTINGS_GROUPS)[number]['id']
+
+/** Grupos que se muestran: algunos solo tienen sentido con el login activo. */
+export const getSettingsGroups = (loginEnabled: boolean) =>
+  SETTINGS_GROUPS.filter((g) => loginEnabled || !('requiresLogin' in g))
 
 export const isSettingsGroup = (id: unknown): id is SettingsGroupId => SETTINGS_GROUPS.some((g) => g.id === id)
