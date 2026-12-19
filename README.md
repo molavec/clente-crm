@@ -52,7 +52,7 @@ El perfil `app` de `docker-compose.yml` construye la imagen de producción (`Doc
 pnpm docker:app            # o: docker compose --profile app up --build
 ```
 
-Abre http://localhost:3000 (cambia el puerto con `APP_PORT`). Las migraciones se aplican solas al arrancar. Para detener todo: `pnpm db:down`. Si usas [`just`](https://github.com/casey/just), `just --list` muestra atajos equivalentes (`just app-up`, `just logs app`, `just down`…).
+Abre http://localhost:3000 (cambia el puerto con `APP_PORT`). Las migraciones se aplican solas al arrancar. Para detener todo: `pnpm db:down`. La publicación en GHCR está en la [guía de la imagen de Docker](https://molavec.github.io/clente-crm/docs/desarrolladores/guias/imagen-docker). Si usas [`just`](https://github.com/casey/just), `just --list` muestra atajos equivalentes (`just app-up`, `just logs app`, `just down`…).
 
 ### Usar tu propio PostgreSQL
 
