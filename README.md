@@ -44,6 +44,16 @@ pnpm dev
 
 Abre http://localhost:3000. La guía completa está en la [documentación](https://molavec.github.io/clente-crm/docs/desarrolladores/primeros-pasos/entorno-de-desarrollo).
 
+### Probar la imagen de Docker en local
+
+El perfil `app` de `docker-compose.yml` construye la imagen de producción (`Dockerfile`) y la levanta junto a PostgreSQL. Sirve para validar el contenedor antes de publicarlo; para desarrollar usa `pnpm dev`.
+
+```bash
+pnpm docker:app            # o: docker compose --profile app up --build
+```
+
+Abre http://localhost:3000 (cambia el puerto con `APP_PORT`). Las migraciones se aplican solas al arrancar. Para detener todo: `pnpm db:down`. Si usas [`just`](https://github.com/casey/just), `just --list` muestra atajos equivalentes (`just app-up`, `just logs app`, `just down`…).
+
 ### Usar tu propio PostgreSQL
 
 `pnpm db:up` levanta un PostgreSQL en Docker, pero sirve cualquier PostgreSQL 18+ (local o remoto). En ese caso no ejecutes `pnpm db:up`: crea la base de datos y ajusta `.env`.
