@@ -127,6 +127,20 @@
       "when": 1797093427716,
       "tag": "0017_stiff_layla_miller",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797894408660,
+      "tag": "0018_special_skrulls",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797896780666,
+      "tag": "0019_white_mongu",
+      "breakpoints": true
     }
   ]
 }

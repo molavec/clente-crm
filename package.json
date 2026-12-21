@@ -26,6 +26,9 @@
   },
   "dependencies": {
     "@adonisjs/hash": "^9.1.1",
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/s3-presigned-post": "^3.1194.0",
+    "@aws-sdk/s3-request-presigner": "^3.1194.0",
     "cally": "^0.10.1",
     "drizzle-orm": "^0.45.4",
     "nuxt": "^4.7.1",

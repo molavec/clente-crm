@@ -3,6 +3,6 @@ export default defineMcpTool({
   inputSchema: { ...noteTargetShape, ...createNoteShape },
   async handler({ targetType, targetId, content }) {
     const author = await getMcpUser()
-    return jsonResult(await createNote({ type: targetType, id: targetId }, content, author.id))
+    return jsonResult(await createNote({ type: targetType, id: targetId }, content, author.id, [], 'mcp'))
   },
 })

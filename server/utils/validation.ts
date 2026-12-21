@@ -31,6 +31,24 @@ export const createNoteShape = {
   content: z.string().trim().min(1).max(10000).describe('Texto de la nota'),
 }
 
+/** Cuerpo de POST /api/<recurso>/[id]/notes en la UI: texto + adjuntos ya subidos (solo REST, no MCP). */
+export const createNoteWithAttachmentsSchema = z.object({
+  ...createNoteShape,
+  attachmentIds: z.array(z.uuid()).max(10).default([]),
+})
+
+/** Cuerpo de PATCH /api/notes/[id]. */
+export const updateNoteSchema = z.object(createNoteShape)
+
+export const attachmentPresignSchema = z.object({
+  name: z.string().max(255).default(''),
+  type: z.string().max(255).default(''),
+  size: z.coerce.number().int().positive(),
+  noteId: z.uuid().optional(),
+})
+
+export const attachmentCompleteSchema = z.object({ id: z.uuid() })
+
 export const noteTargetShape = {
   targetType: noteTargetType.describe('Tipo de objetivo: deal, contact o company'),
   targetId: z.uuid().describe('UUID del deal, contacto o empresa'),

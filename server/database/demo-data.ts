@@ -9,7 +9,7 @@ import { companies, contacts, dealContacts, deals, notes, stages, users } from '
 
 // Tablas que se vacían (users se conserva: notas y deals apuntan a él)
 const RESET_TABLES = [
-  'notes', 'activities', 'deal_contacts', 'deals', 'contacts', 'companies', 'stages', 'pipelines',
+  'note_attachments', 'notes', 'activities', 'deal_contacts', 'deals', 'contacts', 'companies', 'stages', 'pipelines',
   'saved_views', 'app_settings', 'api_tokens', 'oauth_codes', 'oauth_clients',
 ]
 
