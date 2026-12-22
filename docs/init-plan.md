@@ -635,7 +635,7 @@ Login **opcional**: sin `NUXT_PUBLIC_LOGIN_ENABLED=true` la app sigue siendo de 
 - Endpoints: `POST /api/oauth/register`, `GET/POST /api/oauth/authorize` (con sesión), `POST /api/oauth/token` (formulario o JSON; Basic o `client_secret_post`). Consentimiento en `/oauth/authorize`.
 - `/mcp`: con login acepta tokens OAuth y claves personales (a nombre de su dueño, en `event.context.mcpUser`) y la clave fija si está configurada (a nombre de "Agente MCP"); sin token, 401 con `WWW-Authenticate: Bearer resource_metadata=…`. CORS para clientes de navegador (`server/middleware/cors.ts`).
 - Las herramientas leen al usuario con `getMcpUser()` (`useEvent()`, `nitro.experimental.asyncContext`): `add-note` firma con él y `create-lead` lo deja como responsable.
-- Configuración → **Agentes IA (MCP)**: URL del servidor, conexiones (OAuth y claves) con último uso, revocar y crear clave personal (se muestra una vez).
+- Configuración → **Agentes IA y API** (antes "Agentes IA (MCP)"): URL del servidor, conexiones (OAuth y claves) con último uso, revocar y crear clave personal (se muestra una vez).
 
 #### Verificación
 - Sin login: páginas 200, `/mcp` con `MCP_API_KEY`, `/login` redirige al inicio, metadatos OAuth 404.
@@ -645,10 +645,26 @@ Login **opcional**: sin `NUXT_PUBLIC_LOGIN_ENABLED=true` la app sigue siendo de 
 
 ---
 
+### Iteración: API para n8n, Make y scripts ✅
+
+Las claves personales sirven también para la API REST. Docs publicadas: `landing/content/docs/` (despliegue → agentes IA; desarrolladores → API REST).
+
+- **Alcance en las claves:** `api_tokens.scope` guarda `mcp`, `api` o ambos (texto separado por espacios, sin migración); las existentes siguen siendo solo MCP. Constantes en `shared/utils/api-scopes.ts`. Selector al crear la clave en Configuración.
+- **Bearer en `/api/**`:** `getCurrentUser` acepta, sin sesión, una clave con alcance `api` (`resolveBearer(token, scope)`). Los tokens OAuth y las claves solo MCP no sirven ahí, ni las solo API en `/mcp`.
+- **`SESSION_ONLY_API`** (`server/utils/api-access.ts`): rutas que nunca aceptan Bearer (`/api/me/connections`, `/api/me/password`, `/api/settings`, `/api/oauth/authorize`). Constante del código, no variable de entorno.
+- **Referencia pública:** `/api/docs` (visor Scalar desde CDN) y `/api/openapi.json`, generada en `server/utils/openapi.ts` desde los esquemas Zod. Se descartó `defineRouteMeta` (Nitro lo lee al compilar y no admite esquemas importados) y `@scalar/nuxt` (Nitro ya trae visor propio). Cubre deals, contactos, empresas, notas, pipelines, etapas, vistas y adjuntos; no el tablero, usuarios, configuración ni `/api/me/*`.
+- **`pnpm check:openapi`:** con el servidor en marcha, falla si falta o sobra una ruta de un recurso documentado.
+- **Verificación:** local y en Vercel con clave solo API, solo MCP y ambas; rutas solo de sesión (401); escrituras; revocación. Los esquemas de respuesta se compararon con respuestas reales.
+- Pendiente de verificar: el modo `s3` de `POST /api/attachments/presign` (sin bucket local) y un flujo real en Make.
+
+---
+
 ### Fase 6: Endurecimiento ⬜
 
 - [ ] Tests del servicio contra una base de prueba (servicio `postgres-test` en el compose).
 - [ ] ESLint + CI.
+- [ ] **CI de la referencia de la API:** correr `pnpm check:openapi` en CI (levantar la app contra la base de prueba y ejecutar el script) para que no dependa de acordarse. Falla si una ruta de un recurso documentado no está en `ENDPOINTS` en `server/utils/openapi.ts`.
+- [ ] **Tests de claves y alcances:** probar con la base de prueba que (a) una clave `api` entra en `/api/**` y no en `/mcp`, (b) una `mcp` al revés, (c) ninguna entra en `SESSION_ONLY_API`, (d) una clave revocada o de un usuario desactivado da 401. Hoy solo se probó a mano.
 - [ ] Renumerado de posiciones cuando la diferencia entre vecinas sea muy pequeña (límite de precisión de la indexación fraccionaria).
 - [x] `Dockerfile` multi-etapa de la app (build + `.output/server/index.mjs`), compose de despliegue en `deploy/`; migraciones y datos iniciales al arrancar (`server/plugins/bootstrap.ts`, `NUXT_AUTO_MIGRATE`), `/api/health`.
 - [x] Imagen en GHCR (`.github/workflows/docker.yml`, amd64 + arm64).
@@ -665,5 +681,7 @@ Login **opcional**: sin `NUXT_PUBLIC_LOGIN_ENABLED=true` la app sigue siendo de 
   - `deals-move-stage`: Permitir al agente IA mover tarjetas y dejar notas de seguimiento.
   - [x] `pipeline-stages` (Resource): expone los pipelines con los UUIDs de sus etapas.
 - [ ] **Mover un deal a otro pipeline** desde la ficha.
+- [ ] **Webhooks de salida** (idea, sin decidir): avisar a n8n, Make u otros cuando pasa algo (deal creado, movido de etapa, nota agregada), para no consultar la API cada pocos minutos. Requiere su propio plan: eventos, URL y secreto por webhook (guardado como hash o cifrado), firma HMAC de cada envío, reintentos y registro de entregas, pantalla en Configuración, y cómo funciona en Vercel (sin procesos de fondo; hay que enviar dentro de la petición o con una cola/cron).
+- [ ] **Visor de la API sin CDN:** `/api/docs` carga Scalar desde jsDelivr (`apiDocsHtml` en `server/utils/openapi.ts`), así que en una red sin internet queda en blanco (la spec sí funciona). Opciones: fijar la versión en la URL del CDN (mínimo) o instalar `@scalar/api-reference` y servirlo desde la app.
 - [ ] **Historial de cambios** de campos (tabla `activities`), pospuesto.
 - [ ] **Filtros y Búsqueda Global:** Barra superior reactiva compartida entre el tablero Kanban y la vista de lista.
