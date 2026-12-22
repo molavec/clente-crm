@@ -81,7 +81,7 @@ export const deals = pgTable('deals', {
   expectedCloseDate: date('expected_close_date', { mode: 'string' }),
   // Responsable: un usuario (persona); set null si se borra el usuario
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
-  // Origen del lead (clave de DEAL_SOURCES en shared/utils/deal-options.ts)
+  // Origen del lead: texto libre. Los deals antiguos guardan una clave de DEAL_SOURCES (shared/utils/deal-options.ts)
   source: text('source'),
   tags: text('tags').array().default(sql`'{}'::text[]`).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),

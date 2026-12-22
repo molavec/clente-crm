@@ -14,8 +14,6 @@ const { busy: moving, run: runMove } = useAction(() => refresh())
 // #############
 // Constantes
 // #############
-const SOURCE_OPTIONS = toOptions(DEAL_SOURCES)
-
 type DealField = 'title' | 'ownerId' | 'source' | 'expectedCloseDate'
 type DealPatch = Partial<Record<DealField, string | null>> | { value: number } | { probability: number | null } | { tags: string[] }
 
@@ -29,9 +27,10 @@ const contactsOpen = ref(false)
 // Carga de datos
 // #############
 // Los responsables no dependen del deal: se piden en paralelo
-const [{ data: deal, error, refresh }, { data: users }] = await Promise.all([
+const [{ data: deal, error, refresh }, { data: users }, { data: sources, refresh: refreshSources }] = await Promise.all([
   useDeal(() => String(route.params.id)),
   useUsers(),
+  useDealSources(),
 ])
 // Solo las etapas del pipeline del deal (barra de etapas y botones Ganado/Perdido): necesita el deal
 const { data: stages } = await useStages(() => deal.value?.pipeline.id)
@@ -77,6 +76,11 @@ const saveFields = async (body: DealPatch) => {
 }
 
 const saveField = (field: DealField, value: string | null) => saveFields({ [field]: value })
+const saveSource = async (value: string | null) => {
+  await saveField('source', value)
+  // Un origen nuevo pasa a las sugerencias de los demás deals
+  await refreshSources()
+}
 // Los campos numéricos llegan como texto desde InlineField
 const saveValue = (v: string | null) => saveFields({ value: v ? Number(v) : 0 })
 const saveProbability = (v: string | null) => saveFields({ probability: v ? Number(v) : null })
@@ -217,7 +221,8 @@ const remove = async () => {
                 <div>
                   <dt>Origen</dt>
                   <dd>
-                    <InlineSelect :value="deal.source" :options="SOURCE_OPTIONS" empty-label="Sin origen" placeholder="Agregar origen" :save="(v) => saveField('source', v)" />
+                    <!-- Texto libre con sugerencias; los valores antiguos (claves) se muestran y editan con su nombre -->
+                    <InlineField :value="optionLabel(DEAL_SOURCES, deal.source)" :suggestions="sources" placeholder="Agregar origen" :save="saveSource" />
                   </dd>
                 </div>
                 <div>

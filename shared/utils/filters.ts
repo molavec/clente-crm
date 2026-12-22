@@ -3,7 +3,7 @@
 // Viven en shared: el navegador filtra con ellas y el servidor valida las vistas guardadas.
 
 import type { BoardDeal, CompanyRow, ContactRow } from '../types/crm'
-import { COMPANY_SIZES, DEAL_SOURCES, daysUntil, toOptions } from './deal-options'
+import { COMPANY_SIZES, DEAL_SOURCES, daysUntil, optionLabel, toOptions } from './deal-options'
 import { toLocalDay } from './date-ranges'
 import { normalizeText } from './names'
 
@@ -106,7 +106,8 @@ export const DEAL_FILTER_FIELDS: Record<string, FilterField<BoardDeal>> = {
   probability: { label: 'Probabilidad', type: 'number', get: (d) => d.probability },
   close: { label: 'Cierre estimado', type: 'date', get: (d) => d.expectedCloseDate },
   owner: { label: 'Responsable', type: 'user', dynamicOptions: 'users', get: (d) => d.ownerId },
-  source: { label: 'Origen', type: 'select', options: toOptions(DEAL_SOURCES), get: (d) => d.source },
+  // Texto libre: se busca por el nombre visible (las claves antiguas, como `referral`, se muestran como "Referido")
+  source: { label: 'Origen', type: 'text', get: (d) => optionLabel(DEAL_SOURCES, d.source) },
   tags: { label: 'Etiquetas', type: 'text', get: (d) => d.tags },
   created: { label: 'Creado', type: 'date', get: (d) => d.createdAt },
   updated: { label: 'Última modificación', type: 'date', get: (d) => d.updatedAt },

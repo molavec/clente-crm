@@ -1,7 +1,10 @@
 // Opciones fijas de deals y empresas (clave guardada → texto visible).
 import type { StageOutcome } from '../types/crm'
 
-/** Origen del lead. */
+/**
+ * Origen del lead. Es texto libre: estas son las sugerencias iniciales. Las claves (`referral`…) son los valores
+ * que se guardaban antes de ser texto libre; se siguen mostrando con su nombre (ver `optionLabel`).
+ */
 export const DEAL_SOURCES = {
   referral: 'Referido',
   website: 'Sitio web',

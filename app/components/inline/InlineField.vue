@@ -14,10 +14,13 @@ const props = withDefaults(defineProps<{
   type?: 'text' | 'url' | 'email' | 'tel' | 'number' | 'date'
   required?: boolean
   inputClass?: string
+  /** Sugerencias al escribir (el campo sigue siendo texto libre). */
+  suggestions?: string[]
   /** Límites para type number/date. */
   min?: string | number
   max?: string | number
 }>(), {
+  suggestions: undefined,
   min: undefined,
   max: undefined,
   placeholder: '—',
@@ -33,6 +36,7 @@ const editing = ref(false)
 const saving = ref(false)
 const draft = ref('')
 const input = ref<HTMLInputElement>()
+const listId = `suggestions-${useId()}`
 
 // #############
 // Event handlers
@@ -70,21 +74,26 @@ const commit = async () => {
 </script>
 
 <template>
-  <input
-    v-if="editing"
-    ref="input"
-    v-model="draft"
-    :type="type"
-    :min="min"
-    :max="max"
-    :placeholder="placeholder === '—' ? '' : placeholder"
-    :disabled="saving"
-    class="input input-sm field"
-    :class="inputClass"
-    @keydown.enter.prevent="commit"
-    @keydown.esc.prevent="cancel"
-    @blur="commit"
-  >
+  <template v-if="editing">
+    <input
+      ref="input"
+      v-model="draft"
+      :type="type"
+      :min="min"
+      :max="max"
+      :list="suggestions ? listId : undefined"
+      :placeholder="placeholder === '—' ? '' : placeholder"
+      :disabled="saving"
+      class="input input-sm field"
+      :class="inputClass"
+      @keydown.enter.prevent="commit"
+      @keydown.esc.prevent="cancel"
+      @blur="commit"
+    >
+    <datalist v-if="suggestions" :id="listId">
+      <option v-for="suggestion in suggestions" :key="suggestion" :value="suggestion" />
+    </datalist>
+  </template>
   <button v-else type="button" class="display" title="Clic para editar" @click="start">
     <slot :value="value">
       <span v-if="value">{{ value }}</span>

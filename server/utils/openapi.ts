@@ -226,6 +226,7 @@ const ENDPOINTS: Endpoint[] = [
   { method: 'get', path: '/api/me', tag: 'Cuenta', summary: 'Persona dueña de la clave', description: 'Sirve para comprobar que la clave funciona.', returns: 'object', response: 'Me' },
 
   ...crud('deals', 'Deals', 'un deal', 'los deals', 'CreateDeal', 'UpdateDeal', { list: 'DealOption', one: 'Deal', detail: 'DealDetail' }),
+  { method: 'get', path: '/api/deals/sources', tag: 'Deals', summary: 'Orígenes de lead en uso', description: 'Sugerencias para el campo `source` (texto libre): los que ya usan los deals, del más frecuente al menos, y los iniciales.', returns: 'array', successResponses: { 200: { description: 'Correcto.', content: { 'application/json': { schema: { type: 'array', items: { type: 'string' } } } } } } },
   { method: 'patch', path: '/api/deals/move', tag: 'Deals', summary: 'Mover un deal de etapa', body: 'MoveDeal', returns: 'object', response: 'Deal' },
   { method: 'get', path: '/api/deals/{id}/activities', tag: 'Deals', summary: 'Historial de actividad de un deal', returns: 'array', response: 'Activity' },
   { method: 'post', path: '/api/deals/{id}/contacts', tag: 'Deals', summary: 'Sumar un contacto al deal', description: 'El primero queda como principal.', body: 'AddDealContact', status: 201, returns: 'object', response: 'DealDetail' },

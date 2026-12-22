@@ -138,6 +138,29 @@ export async function getBoardData(pipelineId?: string) {
 }
 
 /**
+ * Orígenes de lead para sugerir: los que ya usan los deals (del más frecuente al menos) y, después, los
+ * iniciales que aún no se usan. Las claves antiguas se muestran con su nombre y no se repiten por mayúsculas.
+ */
+export async function listDealSources() {
+  const rows = await useDb()
+    .select({ source: deals.source, total: sql<number>`count(*)::int` })
+    .from(deals)
+    .where(sql`${deals.source} is not null and ${deals.source} <> ''`)
+    .groupBy(deals.source)
+    .orderBy(desc(sql`count(*)`), asc(deals.source))
+
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const text of [...rows.map((r) => optionLabel(DEAL_SOURCES, r.source)!), ...Object.values(DEAL_SOURCES)]) {
+    const key = normalizeText(text)
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(text)
+  }
+  return result
+}
+
+/**
  * Todos los deals en forma liviana (título, valor, etapa y contacto principal),
  * para elegir uno: en el orden de los pipelines y sus etapas.
  */

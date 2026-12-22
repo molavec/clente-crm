@@ -53,7 +53,7 @@ export interface BoardDeal {
   /** Cierre estimado, 'AAAA-MM-DD'. */
   expectedCloseDate: string | null
   ownerId: string | null
-  /** Clave de DEAL_SOURCES. */
+  /** Texto libre (en deals antiguos, una clave de DEAL_SOURCES: usa `optionLabel` para mostrarla). */
   source: string | null
   tags: string[]
   createdAt: string

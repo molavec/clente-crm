@@ -35,6 +35,9 @@ export const useStages = (pipelineId: MaybeRefOrGetter<string | undefined> = und
 export const useDealOptions = (options: LoadOptions = {}) =>
   useFetch<DealOption[]>('/api/deals', { ...options, default: () => [] })
 
+/** Orígenes de lead para sugerir en el campo (texto libre): los ya usados y los iniciales. */
+export const useDealSources = () => useFetch<string[]>('/api/deals/sources', { key: 'deal-sources', default: () => [] })
+
 /** Personas que pueden ser responsables de un deal. */
 export const useUsers = () => useFetch<UserRef[]>('/api/users', { default: () => [] })
 

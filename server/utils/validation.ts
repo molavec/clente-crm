@@ -151,8 +151,8 @@ const dealDetailsShape = {
     .describe('Probabilidad de cierre en % (0–100); null para heredar la de la etapa'),
   expectedCloseDate: z.iso.date('Fecha inválida (AAAA-MM-DD)').nullable()
     .describe('Fecha estimada de cierre, AAAA-MM-DD'),
-  source: labelEnum(DEAL_SOURCES).nullable()
-    .describe(`Origen del lead: ${Object.keys(DEAL_SOURCES).join(', ')}`),
+  source: z.string().trim().max(60, 'Máximo 60 caracteres').nullable().transform((v) => v || null)
+    .describe(`Origen del lead, en texto libre (p. ej. ${Object.values(DEAL_SOURCES).join(', ')}). GET /api/deals/sources lista los que ya se usan.`),
   tags: tagList.describe('Etiquetas libres del deal (p. ej. ["Q1", "Infraestructura"])'),
 }
 
