@@ -7,11 +7,13 @@ const attachmentsApi = useAttachments()
 // #############
 // Props & emits
 // #############
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   attachments: NoteAttachment[]
   /** Nota ya guardada: muestra "Adjuntar archivo" y quita los archivos por su cuenta. Sin él, solo emite `remove`. */
   noteId?: string
-}>()
+  /** false: el despliegue no admite subir archivos (demo o sin almacenamiento): se oculta el botón. */
+  canUpload?: boolean
+}>(), { canUpload: true })
 
 const emit = defineEmits<{
   changed: []
@@ -60,14 +62,14 @@ const handleRemove = async (attachment: NoteAttachment) => {
 </script>
 
 <template>
-  <div v-if="attachments.length || noteId" class="files">
+  <div v-if="attachments.length || (noteId && canUpload)" class="files">
     <ul v-if="attachments.length" class="grid">
       <li v-for="attachment in attachments" :key="attachment.id" class="cell">
         <NoteAttachmentTile :attachment="attachment" removable @remove="handleRemove(attachment)" />
       </li>
     </ul>
 
-    <div v-if="noteId" class="actions">
+    <div v-if="noteId && canUpload" class="actions">
       <button type="button" class="btn btn-xs btn-ghost" :disabled="uploading" @click="pickFiles">
         <span v-if="uploading" class="loading loading-spinner loading-xs" />
         Adjuntar archivo

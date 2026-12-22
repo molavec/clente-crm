@@ -36,6 +36,7 @@ const editError = ref('')
 // Carga de datos
 // #############
 const { data: notes, pending, error: loadError, refresh } = await useNoteList(() => props.resource, () => props.id)
+const { data: attachmentStatus } = await useAttachmentStatus()
 
 // #############
 // Event handlers
@@ -119,11 +120,13 @@ const handleRemoveDraft = async (file: NoteAttachment) => {
       <NoteAttachmentList :attachments="draftFiles" @remove="handleRemoveDraft" />
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <button type="button" class="btn btn-sm btn-ghost" :disabled="uploading" @click="fileInput?.click()">
-            <span v-if="uploading" class="loading loading-spinner loading-xs" />
-            Adjuntar
-          </button>
-          <input ref="fileInput" type="file" multiple class="hidden" :accept="ATTACHMENT_ACCEPT" @change="handleFiles">
+          <template v-if="attachmentStatus.enabled">
+            <button type="button" class="btn btn-sm btn-ghost" :disabled="uploading" @click="fileInput?.click()">
+              <span v-if="uploading" class="loading loading-spinner loading-xs" />
+              Adjuntar
+            </button>
+            <input ref="fileInput" type="file" multiple class="hidden" :accept="ATTACHMENT_ACCEPT" @change="handleFiles">
+          </template>
           <span class="text-xs opacity-50">Ctrl + Enter para guardar</span>
         </div>
         <button type="submit" class="btn btn-sm btn-primary" :disabled="saving || uploading || !content.trim()">
@@ -131,6 +134,9 @@ const handleRemoveDraft = async (file: NoteAttachment) => {
           Agregar nota
         </button>
       </div>
+      <p v-if="!attachmentStatus.enabled" class="text-xs opacity-60">
+        {{ attachmentsDisabledMessage(attachmentStatus.reason) }}
+      </p>
       <p v-if="error" class="text-error text-sm">{{ error }}</p>
     </form>
 
@@ -186,7 +192,7 @@ const handleRemoveDraft = async (file: NoteAttachment) => {
         <p v-if="note.updatedBy" class="edited" :title="formatDateTime(note.updatedAt)">
           Editada por {{ note.updatedBy.name }} · {{ formatRelative(note.updatedAt) }}
         </p>
-        <NoteAttachmentList :note-id="note.id" :attachments="note.attachments" @changed="refresh()" />
+        <NoteAttachmentList :note-id="note.id" :attachments="note.attachments" :can-upload="attachmentStatus.enabled" @changed="refresh()" />
       </li>
     </ul>
   </section>

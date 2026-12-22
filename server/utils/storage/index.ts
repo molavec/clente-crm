@@ -8,6 +8,12 @@ import type { DirectStorageDriver, StorageDriver } from './types'
  */
 const hasBucket = () => !!(process.env.AWS_ENDPOINT_URL_S3 && process.env.S3_BUCKET)
 
+/**
+ * ¿Hay dónde guardar archivos? Con bucket sí. Con disco solo si se pidió (UPLOAD_DIR) o en
+ * desarrollo: en producción, sin bucket ni UPLOAD_DIR, el disco no persiste (Vercel, Docker).
+ */
+export const storageConfigured = () => hasBucket() || !!process.env.UPLOAD_DIR || import.meta.dev
+
 /** Backend de este despliegue. */
 export const storage = (): StorageDriver => (hasBucket() ? new S3Driver() : new DiskDriver())
 

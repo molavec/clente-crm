@@ -11,6 +11,20 @@ export { ATTACHMENT_ACCEPT, DEFAULT_ATTACHMENT_MAX_MB }
 /** Ruta de descarga de un adjunto (redirige a una URL firmada de corta duración). */
 export const attachmentUrl = (id: string) => `/api/attachments/${id}`
 
+/** Si este despliegue admite subir archivos; si no, por qué (demo o sin almacenamiento configurado). */
+export type AttachmentStatus =
+  | { enabled: true, maxMb: number }
+  | { enabled: false, reason: 'demo' | 'not-configured' }
+
+export const useAttachmentStatus = () =>
+  useFetch<AttachmentStatus>('/api/attachments/status', { key: 'attachment-status', default: (): AttachmentStatus => ({ enabled: true, maxMb: DEFAULT_ATTACHMENT_MAX_MB }) })
+
+/** Mensaje para el usuario cuando no se pueden subir archivos. */
+export const attachmentsDisabledMessage = (reason: 'demo' | 'not-configured') =>
+  reason === 'demo'
+    ? 'En la demo no se pueden subir archivos adjuntos.'
+    : 'Los archivos adjuntos no están configurados en este servidor.'
+
 /** Acciones sobre adjuntos. */
 export const useAttachments = () => {
   /**

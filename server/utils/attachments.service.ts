@@ -10,7 +10,7 @@ import {
 } from '../../shared/utils/attachments'
 import type { NoteAttachment } from '../../shared/types/crm'
 import { matchesType, maxAttachmentBytes, maxServerUploadBytes } from './file-type'
-import { directStorage, inspectFile, storage } from './storage'
+import { directStorage, inspectFile, storage, storageConfigured } from './storage'
 
 /**
  * Vida de un adjunto. Con bucket, el navegador sube el archivo directo:
@@ -54,8 +54,27 @@ export async function sweepAbandonedAttachments(now = new Date()) {
   return stale.length
 }
 
+export type AttachmentStatus =
+  | { enabled: true, maxMb: number }
+  | { enabled: false, reason: 'demo' | 'not-configured' }
+
+/** ¿Se pueden subir archivos en este despliegue? La interfaz lo consulta para avisar al usuario. */
+export const attachmentStatus = (): AttachmentStatus => {
+  if (isDemoMode()) return { enabled: false, reason: 'demo' }
+  if (!storageConfigured()) return { enabled: false, reason: 'not-configured' }
+  return { enabled: true, maxMb: Math.round(maxAttachmentBytes() / 1024 / 1024) }
+}
+
 async function assertCanAttach(noteId: string | null | undefined) {
-  if (isDemoMode()) throw createError({ statusCode: 403, statusMessage: 'La demo no permite subir archivos' })
+  const status = attachmentStatus()
+  if (!status.enabled) {
+    throw createError({
+      statusCode: status.reason === 'demo' ? 403 : 503,
+      statusMessage: status.reason === 'demo'
+        ? 'La demo no permite subir archivos'
+        : 'Los archivos adjuntos no están configurados en este servidor',
+    })
+  }
   if (!noteId) return
   const [note] = await useDb().select({ id: notes.id }).from(notes).where(eq(notes.id, noteId))
   if (!note) throw createError({ statusCode: 404, statusMessage: `No existe la nota: ${noteId}` })
