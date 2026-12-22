@@ -2,10 +2,10 @@
 // Se arma aquí, desde un registro de endpoints, y se sirve en /api/openapi.json (visor en /api/docs).
 // Los cuerpos salen de los mismos esquemas Zod que validan las peticiones (validation.ts), así no se desfasan.
 // No se usa `defineRouteMeta` de Nitro: lee su argumento al compilar y no admite esquemas importados.
-// Una ruta nueva de deals, contactos, empresas o notas se agrega a ENDPOINTS.
+// Una ruta nueva de un recurso documentado se agrega a ENDPOINTS (ver AGENTS.md).
 import { z } from 'zod'
 
-type Method = 'get' | 'post' | 'patch' | 'delete'
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 type Body = keyof typeof SCHEMAS
 
 interface Endpoint {
@@ -21,6 +21,12 @@ interface Endpoint {
   returns?: 'object' | 'array' | 'none'
   /** Esquema de RESPONSES del objeto (o de cada elemento de la lista) que se devuelve. */
   response?: keyof typeof RESPONSES
+  /** Parámetros de la query (?nombre=…). */
+  query?: { name: string, description: string }[]
+  /** El cuerpo es un archivo (multipart/form-data) en vez de JSON. */
+  upload?: boolean
+  /** Respuestas de éxito propias (p. ej. una descarga): reemplazan a la de `status`. */
+  successResponses?: Record<string, unknown>
 }
 
 /** Esquemas de cuerpo que se publican en components.schemas. */
@@ -36,6 +42,15 @@ const SCHEMAS = {
   UpdateCompany: companyUpdateSchema,
   CreateNote: createNoteWithAttachmentsSchema,
   UpdateNote: updateNoteSchema,
+  CreatePipeline: createPipelineSchema,
+  UpdatePipeline: pipelineUpdateSchema,
+  CreateStage: stageSchema,
+  UpdateStage: stageUpdateSchema,
+  ReorderStages: stageOrderSchema,
+  CreateView: viewCreateSchema,
+  UpdateView: viewUpdateSchema,
+  AttachmentPresign: attachmentPresignSchema,
+  AttachmentComplete: attachmentCompleteSchema,
 }
 
 // Esquemas de respuesta, a mano: reflejan shared/types/crm.ts (lo que serializa la API).
@@ -94,8 +109,51 @@ const dealFields = {
   updatedAt: date,
 }
 
+const stageFields = {
+  id: uuid,
+  pipelineId: uuid,
+  name: str,
+  order: { ...int, description: 'Posición dentro del pipeline (las etapas de cierre van al final).' },
+  outcome: { enum: ['won', 'lost', null], description: 'Etapa de cierre: ganado, perdido o null si está abierta.' },
+  probability: { ...int, description: 'Probabilidad de cierre en % (0–100) de los deals en esta etapa.' },
+}
+const pipelineFields = { id: uuid, name: str, order: int, createdAt: date }
+
 /** Esquemas de respuesta que se publican en components.schemas. */
 const RESPONSES = {
+  Stage: object(stageFields),
+  PipelineRow: object({
+    id: uuid, name: str, order: int, dealCount: int,
+    openCount: { ...int, description: 'Deals en etapas abiertas.' },
+    openValue: { ...int, description: 'Suma del valor de los deals abiertos.' },
+    wonCount: int,
+  }),
+  Pipeline: object(pipelineFields),
+  PipelineDetail: object({ ...pipelineFields, stages: list(object({ ...stageFields, dealCount: int })) }),
+  View: object({
+    id: uuid,
+    resource: { enum: ['deals', 'contacts', 'companies'] },
+    name: str,
+    filters: list(object({ field: str, op: str, value: { description: 'Texto, número o null.' } })),
+    builtIn: { type: 'boolean', description: 'Las vistas por defecto de la app no se pueden editar ni borrar.' },
+  }),
+  Attachment: object({ id: uuid, name: str, mimeType: str, size: int, createdAt: date }),
+  AttachmentStatus: object({
+    enabled: { type: 'boolean', description: 'false en la demo o sin almacenamiento configurado.' },
+    maxMb: { type: 'number', description: 'Tamaño máximo por archivo.' },
+  }),
+  AttachmentPlan: {
+    description: 'Cómo enviar el archivo. `server`: súbelo a POST /api/attachments. `s3`: sube directo al bucket y confirma con POST /api/attachments/complete.',
+    oneOf: [
+      object({ mode: { const: 'server' } }),
+      object({
+        mode: { const: 's3' },
+        id: { ...uuid, description: 'Id de la subida pendiente; se envía a /api/attachments/complete.' },
+        url: { ...str, description: 'URL del bucket a la que se envía el formulario (POST multipart).' },
+        fields: { type: 'object', additionalProperties: str, description: 'Campos del formulario prefirmado, antes del campo `file`.' },
+      }),
+    ],
+  },
   Me: object({ id: uuid, name: str, hasPassword: { type: 'boolean' } }),
   Deal: object(dealFields),
   DealOption: object({ id: uuid, title: str, value: int, stage: stageRef, contact: nullable(entityRef) }),
@@ -184,12 +242,50 @@ const ENDPOINTS: Endpoint[] = [
   { method: 'patch', path: '/api/notes/{id}', tag: 'Notas', summary: 'Editar una nota', body: 'UpdateNote', returns: 'object', response: 'Note' },
 ]
 
+const UPLOAD_NOTE = 'Los adjuntos se suben en dos pasos o en uno, según el almacenamiento (ver `GET /api/attachments/status` y `POST /api/attachments/presign`). El archivo se asocia a una nota al subirlo (`noteId`) o al crear la nota (`attachmentIds`).'
+
+const MORE_ENDPOINTS: Endpoint[] = [
+  { method: 'get', path: '/api/pipelines', tag: 'Pipelines', summary: 'Listar pipelines', returns: 'array', response: 'PipelineRow' },
+  { method: 'post', path: '/api/pipelines', tag: 'Pipelines', summary: 'Crear un pipeline', description: 'Se crea con las etapas por defecto.', body: 'CreatePipeline', status: 201, returns: 'object', response: 'PipelineDetail' },
+  { method: 'get', path: '/api/pipelines/{id}', tag: 'Pipelines', summary: 'Ver un pipeline con sus etapas', returns: 'object', response: 'PipelineDetail' },
+  { method: 'patch', path: '/api/pipelines/{id}', tag: 'Pipelines', summary: 'Renombrar un pipeline', body: 'UpdatePipeline', returns: 'object', response: 'Pipeline' },
+  { method: 'delete', path: '/api/pipelines/{id}', tag: 'Pipelines', summary: 'Eliminar un pipeline', description: 'No se puede borrar el último ni uno con deals (409).', status: 204, returns: 'none' },
+  { method: 'post', path: '/api/pipelines/{id}/stages', tag: 'Etapas', summary: 'Agregar una etapa', description: 'Queda como etapa abierta, antes de las de cierre. Responde con el pipeline actualizado.', body: 'CreateStage', status: 201, returns: 'object', response: 'PipelineDetail' },
+  { method: 'put', path: '/api/pipelines/{id}/stages/order', tag: 'Etapas', summary: 'Reordenar las etapas abiertas', description: 'Debe incluir todas las etapas abiertas, sin repetir. Las de cierre quedan al final.', body: 'ReorderStages', returns: 'object', response: 'PipelineDetail' },
+  { method: 'get', path: '/api/stages', tag: 'Etapas', summary: 'Listar etapas en orden', returns: 'array', response: 'Stage', query: [{ name: 'pipelineId', description: 'Solo las etapas de este pipeline.' }] },
+  { method: 'patch', path: '/api/stages/{id}', tag: 'Etapas', summary: 'Editar una etapa', body: 'UpdateStage', returns: 'object', response: 'Stage' },
+  { method: 'delete', path: '/api/stages/{id}', tag: 'Etapas', summary: 'Eliminar una etapa', description: 'No se pueden borrar las de cierre (Ganado y Perdido), una etapa con deals ni la última etapa abierta (409).', status: 204, returns: 'none' },
+
+  { method: 'get', path: '/api/views', tag: 'Vistas', summary: 'Vistas guardadas de la persona dueña de la clave', returns: 'array', response: 'View' },
+  { method: 'post', path: '/api/views', tag: 'Vistas', summary: 'Guardar una vista', description: 'Cada filtro debe usar un campo del recurso y un operador válido para su tipo.', body: 'CreateView', status: 201, returns: 'object', response: 'View' },
+  { method: 'patch', path: '/api/views/{id}', tag: 'Vistas', summary: 'Editar una vista', description: 'Solo las de la persona dueña de la clave.', body: 'UpdateView', returns: 'object', response: 'View' },
+  { method: 'delete', path: '/api/views/{id}', tag: 'Vistas', summary: 'Eliminar una vista', status: 204, returns: 'none' },
+
+  { method: 'get', path: '/api/attachments/status', tag: 'Adjuntos', summary: '¿Se pueden subir archivos aquí?', description: UPLOAD_NOTE, returns: 'object', response: 'AttachmentStatus' },
+  { method: 'post', path: '/api/attachments/presign', tag: 'Adjuntos', summary: 'Paso 1: cómo subir un archivo', description: 'Indica si el archivo va al servidor (`server`) o directo al bucket (`s3`, con URL y campos prefirmados).', body: 'AttachmentPresign', returns: 'object', response: 'AttachmentPlan' },
+  { method: 'post', path: '/api/attachments', tag: 'Adjuntos', summary: 'Subir un archivo por el servidor', description: 'Solo con almacenamiento en disco (`mode: server`). Cuerpo multipart con `file` y, opcional, `noteId`.', upload: true, status: 201, returns: 'object', response: 'Attachment' },
+  { method: 'post', path: '/api/attachments/complete', tag: 'Adjuntos', summary: 'Paso 3: confirmar una subida directa', description: 'Solo con bucket (`mode: s3`), después de enviar el archivo a la URL prefirmada. Se verifica el tamaño y el contenido.', body: 'AttachmentComplete', returns: 'object', response: 'Attachment' },
+  {
+    method: 'get', path: '/api/attachments/{id}', tag: 'Adjuntos', summary: 'Descargar un adjunto', description: 'Entrega el archivo o redirige a una URL prefirmada del bucket.',
+    successResponses: {
+      200: { description: 'El archivo.', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } },
+      302: { description: 'Redirección a la URL prefirmada del bucket.' },
+    },
+  },
+  { method: 'delete', path: '/api/attachments/{id}', tag: 'Adjuntos', summary: 'Eliminar un adjunto', status: 204, returns: 'none' },
+]
+ENDPOINTS.push(...MORE_ENDPOINTS)
+
 const TAGS = [
   { name: 'Cuenta', description: 'Comprobar la clave.' },
   { name: 'Deals', description: 'Negocios del pipeline: crear, mover de etapa, contactos y actividad.' },
   { name: 'Contactos', description: 'Personas.' },
   { name: 'Empresas', description: 'Organizaciones.' },
   { name: 'Notas', description: 'Notas de deals, contactos y empresas.' },
+  { name: 'Pipelines', description: 'Embudos de venta.' },
+  { name: 'Etapas', description: 'Etapas de cada pipeline.' },
+  { name: 'Vistas', description: 'Filtros guardados de deals, contactos y empresas.' },
+  { name: 'Adjuntos', description: 'Archivos de las notas.' },
 ]
 
 /** Esquema JSON de lo que acepta la API (entrada), sin las transformaciones de Zod. */
@@ -230,16 +326,25 @@ const operation = (endpoint: Endpoint) => {
     tags: [endpoint.tag],
     summary: endpoint.summary,
     ...(endpoint.description && { description: endpoint.description }),
-    parameters: pathParameters(endpoint.path),
+    parameters: [
+      ...pathParameters(endpoint.path),
+      ...(endpoint.query ?? []).map(({ name, description }) => ({ name, in: 'query', required: false, description, schema: { type: 'string', format: 'uuid' } })),
+    ],
     ...(endpoint.body && {
       requestBody: {
         required: true,
         content: { 'application/json': { schema: { $ref: `#/components/schemas/${endpoint.body}` } } },
       },
     }),
+    ...(endpoint.upload && {
+      requestBody: {
+        required: true,
+        content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' }, noteId: { ...uuid, description: 'Nota a la que se adjunta.' } } } } },
+      },
+    }),
     responses: {
-      [status]: success,
-      ...(endpoint.body && { 400: errorResponse('Datos inválidos: el mensaje indica el campo.') }),
+      ...(endpoint.successResponses ?? { [status]: success }),
+      ...((endpoint.body || endpoint.upload) && { 400: errorResponse('Datos inválidos: el mensaje indica el campo.') }),
       401: errorResponse('Falta la clave, es inválida, se revocó o no tiene alcance API.'),
       ...(endpoint.path.includes('{') && { 404: errorResponse('No existe el recurso.') }),
     },
