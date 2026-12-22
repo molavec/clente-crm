@@ -21,6 +21,7 @@
     "db:seed": "tsx --env-file=.env server/database/seed.ts",
     "db:migrate-deploy": "tsx --env-file-if-exists=.env server/database/deploy-migrate.ts",
     "db:seed-demo": "tsx --env-file-if-exists=.env server/database/seed-demo.ts",
+    "check:openapi": "node scripts/check-openapi.mjs",
     "landing:dev": "pnpm --filter landing dev",
     "landing:generate": "pnpm --filter landing generate"
   },
