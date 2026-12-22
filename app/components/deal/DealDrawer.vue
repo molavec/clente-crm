@@ -28,8 +28,8 @@ const emit = defineEmits<{ close: [], changed: [] }>()
 // #############
 // Estado reactivo
 // #############
-// Pestaña Actividad/Notas: se conserva al pasar de un deal a otro
-const tab = ref<'activity' | 'notes'>('activity')
+// Pestaña Notas/Actividad: se conserva al pasar de un deal a otro
+const tab = ref<'activity' | 'notes'>('notes')
 // "Abrir deal": id de la ficha a abrir cuando el panel termine de salir
 const pendingOpen = ref<string | null>(null)
 

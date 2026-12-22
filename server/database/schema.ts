@@ -113,6 +113,8 @@ export const activities = pgTable('activities', {
   dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'cascade' }).notNull(),
   type: text('type').$type<ActivityType>().default('note').notNull(),
   content: text('content').notNull(),
+  // Quién hizo la acción; null en las entradas antiguas y en las automáticas sin usuario
+  authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
   index('activities_deal_id_idx').on(t.dealId),
@@ -128,6 +130,11 @@ export const users = pgTable('users', {
   preferences: jsonb('preferences').$type<UserPreferencesPatch>().default(sql`'{}'::jsonb`).notNull(),
   // Login (solo con NUXT_PUBLIC_LOGIN_ENABLED): hash scrypt de nuxt-auth-utils; null = sin contraseña
   passwordHash: text('password_hash'),
+  // Las sesiones abiertas antes de este momento dejan de valer
+  passwordChangedAt: timestamp('password_changed_at'),
+  // Enlace de restablecimiento vigente (uno por persona): solo el hash sha256 del token
+  resetTokenHash: text('reset_token_hash'),
+  resetTokenExpiresAt: timestamp('reset_token_expires_at'),
   // Cuenta de Google enlazada (claim `sub`): se enlaza por él y no solo por email
   googleSub: text('google_sub'),
   // Desactivado: no puede iniciar sesión ni usar sus tokens
@@ -148,6 +155,8 @@ export const notes = pgTable('notes', {
   id: uuid('id').defaultRandom().primaryKey(),
   content: text('content').notNull(),
   authorId: uuid('author_id').references(() => users.id, { onDelete: 'restrict' }).notNull(),
+  // Quién la editó por última vez; null si nunca se editó
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
   dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'cascade' }),
   contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
   companyId: uuid('company_id').references(() => companies.id, { onDelete: 'cascade' }),
@@ -159,6 +168,28 @@ export const notes = pgTable('notes', {
   index('notes_contact_id_idx').on(t.contactId),
   index('notes_company_id_idx').on(t.companyId),
   index('notes_author_id_idx').on(t.authorId),
+])
+
+/**
+ * Archivos adjuntos de una nota. La fila nace `pending` al pedir la subida y pasa a `ready`
+ * cuando el servidor comprobó el archivo en el almacenamiento. `noteId` es null mientras la
+ * nota aún no existe (se adjunta al redactarla) o ya se borró (set null, para no perder el rastro
+ * del objeto en el bucket); la limpieza borra archivo y fila de los adjuntos sin nota tras unas horas.
+ */
+export const noteAttachments = pgTable('note_attachments', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  noteId: uuid('note_id').references(() => notes.id, { onDelete: 'set null' }),
+  // Clave del objeto en el almacenamiento (uuid + extensión), generada por el servidor
+  filename: text('filename').notNull().unique(),
+  originalName: text('original_name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  size: integer('size').notNull(),
+  status: text('status').$type<'pending' | 'ready'>().default('pending').notNull(),
+  uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'restrict' }).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+  check('note_attachments_status_valid', sql`${t.status} in ('pending', 'ready')`),
+  index('note_attachments_note_id_idx').on(t.noteId),
 ])
 
 /**

@@ -44,6 +44,30 @@ pnpm dev
 
 Abre http://localhost:3000. La guía completa está en la [documentación](https://molavec.github.io/clente-crm/docs/desarrolladores/primeros-pasos/entorno-de-desarrollo).
 
+### Probar la imagen de Docker en local
+
+El perfil `app` de `docker-compose.yml` construye la imagen de producción (`Dockerfile`) y la levanta junto a PostgreSQL. Sirve para validar el contenedor antes de publicarlo; para desarrollar usa `pnpm dev`.
+
+```bash
+pnpm docker:app            # o: docker compose --profile app up --build
+```
+
+Abre http://localhost:3000 (cambia el puerto con `APP_PORT`). Las migraciones se aplican solas al arrancar. Para detener todo: `pnpm db:down`. La publicación en GHCR está en la [guía de la imagen de Docker](https://molavec.github.io/clente-crm/docs/desarrolladores/guias/imagen-docker). Si usas [`just`](https://github.com/casey/just), `just --list` muestra atajos equivalentes (`just app-up`, `just logs app`, `just down`…).
+
+### Usar tu propio PostgreSQL
+
+`pnpm db:up` levanta un PostgreSQL en Docker, pero sirve cualquier PostgreSQL 18+ (local o remoto). En ese caso no ejecutes `pnpm db:up`: crea la base de datos y ajusta `.env`.
+
+```bash
+createdb -U <usuario> clentecrm
+```
+
+```
+DATABASE_URL=postgres://<usuario>:<contraseña>@localhost:<puerto>/clentecrm
+```
+
+Después ejecuta `pnpm db:migrate && pnpm db:seed` como arriba. `.env.example` usa el puerto 5432: si ya está ocupado (por ejemplo, por otro PostgreSQL local), cambia `POSTGRES_PORT` y el puerto de `DATABASE_URL` en vez de levantar un segundo servidor en el mismo puerto.
+
 ## Estructura
 
 ```text

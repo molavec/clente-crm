@@ -11,7 +11,7 @@ export const useViewList = () =>
 export const refreshViewList = () => refreshNuxtData(VIEWS_KEY)
 
 /** Usuario actual (filtro "Mis deals"). */
-export const useMe = () => useFetch<UserRef>('/api/me', { key: 'me' })
+export const useMe = () => useFetch<UserRef & { hasPassword: boolean }>('/api/me', { key: 'me' })
 
 /** Acciones sobre vistas guardadas; recargan el listado compartido. */
 export const useViews = () => ({

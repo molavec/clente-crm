@@ -14,6 +14,8 @@ export interface ApiConnection {
   /** OAuth: nombre de la aplicación; clave: el que le dio el usuario. */
   name: string
   kind: 'oauth' | 'key'
+  /** Para qué sirve: "mcp" (agentes IA) y/o "api" (API REST). */
+  scopes: string[]
   /** Inicio del token para reconocerlo ("nxc_key_1a2b"). */
   tokenPrefix: string
   createdAt: string

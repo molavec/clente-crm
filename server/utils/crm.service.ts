@@ -1,5 +1,5 @@
 import { and, eq, asc, desc, ilike, or, inArray, isNull, sql, type SQL } from 'drizzle-orm'
-import type { PgTable } from 'drizzle-orm/pg-core'
+import { alias, type PgTable } from 'drizzle-orm/pg-core'
 import { pipelines, stages, companies, contacts, deals, dealContacts, activities, notes, users, savedViews } from '../database/schema'
 
 const POSITION_GAP = 1000
@@ -54,9 +54,18 @@ function assertHasChanges(input: object) {
 const stageRefColumns = { id: stages.id, name: stages.name, outcome: stages.outcome }
 const companyRefColumns = { id: companies.id, name: companies.name }
 
-/** Registra en el historial del deal; lo hecho por MCP queda siempre como mcp_action. */
-const logActivity = (db: Db, dealId: string, source: ActivitySource, type: Exclude<ActivityType, 'mcp_action'>, content: string) =>
-  db.insert(activities).values({ dealId, type: source === 'mcp' ? 'mcp_action' : type, content })
+/**
+ * Registra en el historial del deal; lo hecho por MCP queda siempre como mcp_action.
+ * `authorId` es quien hizo la acción (null en las automáticas sin usuario).
+ */
+const logActivity = (
+  db: Db,
+  dealId: string,
+  source: ActivitySource,
+  type: Exclude<ActivityType, 'mcp_action'>,
+  content: string,
+  authorId: string | null = null,
+) => db.insert(activities).values({ dealId, type: source === 'mcp' ? 'mcp_action' : type, content, authorId })
 
 /** El deal con el nombre de su etapa (para el texto del cambio de etapa). */
 async function getDealWithStageName(db: Db, id: string) {
@@ -585,7 +594,9 @@ const NOTE_TARGET_TABLE = { deal: deals, contact: contacts, company: companies }
 
 const assertNoteTargetExists = ({ type, id }: NoteTarget) => assertExists(useDb(), NOTE_TARGET_TABLE[type], id)
 
-/** Select base: nota + autor + deal de origen (para mostrar de qué deal viene). */
+const noteEditor = alias(users, 'note_editor')
+
+/** Select base: nota + autor + quién la editó + deal de origen (para mostrar de qué deal viene). */
 function selectNotes() {
   return useDb()
     .select({
@@ -594,11 +605,28 @@ function selectNotes() {
       createdAt: notes.createdAt,
       updatedAt: notes.updatedAt,
       author: { id: users.id, name: users.name, isSystem: users.isSystem },
+      editor: { id: noteEditor.id, name: noteEditor.name },
       deal: { id: deals.id, title: deals.title },
     })
     .from(notes)
     .innerJoin(users, eq(notes.authorId, users.id))
+    .leftJoin(noteEditor, eq(notes.updatedBy, noteEditor.id))
     .leftJoin(deals, eq(notes.dealId, deals.id))
+}
+
+type NoteRow = Awaited<ReturnType<typeof selectNotes>>[number]
+
+/** Forma pública de la nota: `updatedBy` (quién la editó) en vez del join y sus adjuntos. */
+const toNote = ({ editor, ...note }: NoteRow, attachments: NoteAttachment[]) => ({
+  ...note,
+  updatedBy: editor?.id ? editor : null,
+  attachments,
+})
+
+/** Recorte del texto de la nota para el historial: una línea, hasta 80 caracteres. */
+const noteExcerpt = (content: string) => {
+  const line = content.replace(/\s+/g, ' ').trim()
+  return line.length > 80 ? `${line.slice(0, 79)}…` : line
 }
 
 /**
@@ -621,25 +649,70 @@ export async function listNotes(target: NoteTarget) {
     assertNoteTargetExists(target),
     selectNotes().where(where).orderBy(desc(notes.createdAt)),
   ])
-  return list
+  const attachments = await attachmentsByNote(list.map((n) => n.id))
+  return list.map((n) => toNote(n, attachments.get(n.id) ?? []))
 }
 
-export async function createNote(target: NoteTarget, content: string, authorId: string) {
+/** Una nota con sus adjuntos, tal como la ve la API. */
+async function getNote(id: string) {
+  const [[note], attachments] = await Promise.all([
+    selectNotes().where(eq(notes.id, id)),
+    attachmentsByNote([id]),
+  ])
+  if (!note) notFound('la nota', id)
+  return toNote(note, attachments.get(id) ?? [])
+}
+
+/** Crea la nota. Las de un deal también quedan en su historial, firmadas por el autor. */
+export async function createNote(
+  target: NoteTarget,
+  content: string,
+  authorId: string,
+  attachmentIds: string[] = [],
+  source: ActivitySource = 'ui',
+) {
   await assertNoteTargetExists(target)
 
-  const [created] = await useDb()
-    .insert(notes)
-    .values({
-      content,
-      authorId,
-      dealId: target.type === 'deal' ? target.id : null,
-      contactId: target.type === 'contact' ? target.id : null,
-      companyId: target.type === 'company' ? target.id : null,
-    })
-    .returning({ id: notes.id })
+  // En una transacción: si un adjunto no es válido, la nota tampoco se guarda.
+  const created = await withTx(async (db) => {
+    const [row] = await db
+      .insert(notes)
+      .values({
+        content,
+        authorId,
+        dealId: target.type === 'deal' ? target.id : null,
+        contactId: target.type === 'contact' ? target.id : null,
+        companyId: target.type === 'company' ? target.id : null,
+      })
+      .returning({ id: notes.id })
+    await linkAttachments(db, row!.id, authorId, attachmentIds)
+    if (target.type === 'deal') {
+      await logActivity(db, target.id, source, 'note_added', `Nota agregada: «${noteExcerpt(content)}»`, authorId)
+    }
+    return row!
+  })
 
-  const [note] = await selectNotes().where(eq(notes.id, created!.id))
-  return note!
+  return getNote(created.id)
+}
+
+/** Edita el texto de una nota; queda anotado quién la editó y, si es de un deal, en su historial. */
+export async function updateNote(id: string, content: string, editorId: string, source: ActivitySource = 'ui') {
+  const [current] = await useDb()
+    .select({ content: notes.content, dealId: notes.dealId })
+    .from(notes)
+    .where(eq(notes.id, id))
+  if (!current) notFound('la nota', id)
+  // Sin cambios no se toca la nota ni el historial
+  if (current.content === content) return getNote(id)
+
+  await withTx(async (db) => {
+    await db.update(notes).set({ content, updatedBy: editorId }).where(eq(notes.id, id))
+    if (current.dealId) {
+      await logActivity(db, current.dealId, source, 'note_edited', `Nota editada: «${noteExcerpt(content)}»`, editorId)
+    }
+  })
+
+  return getNote(id)
 }
 
 // ─── CRUD ───────────────────────────────────────────────────────────────────
@@ -847,12 +920,20 @@ export async function listActivities(dealId: string) {
   const db = useDb()
   const [, list] = await Promise.all([
     assertExists(db, deals, dealId),
-    db.select({ id: activities.id, type: activities.type, content: activities.content, createdAt: activities.createdAt })
+    db.select({
+      id: activities.id,
+      type: activities.type,
+      content: activities.content,
+      createdAt: activities.createdAt,
+      author: { id: users.id, name: users.name },
+    })
       .from(activities)
+      .leftJoin(users, eq(activities.authorId, users.id))
       .where(eq(activities.dealId, dealId))
       .orderBy(desc(activities.createdAt)),
   ])
-  return list
+  // leftJoin: sin autor, Drizzle devuelve { id: null, name: null }
+  return list.map((a) => ({ ...a, author: a.author?.id ? a.author : null }))
 }
 
 // ─── Vistas guardadas ───────────────────────────────────────────────────────

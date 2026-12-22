@@ -119,3 +119,10 @@ export function formatDateRange(from: string, to: string) {
   const start = from.slice(0, 4) === to.slice(0, 4) ? dayMonth().format(toDate(from)) : shortDate().format(toDate(from))
   return `${start} – ${shortDate().format(toDate(to))}`
 }
+
+/** "1,4 MB": tamaño de un archivo legible. */
+export function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
+}

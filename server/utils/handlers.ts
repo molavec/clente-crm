@@ -22,8 +22,8 @@ export const defineNoteListHandler = (type: NoteTargetType) =>
 export const defineNoteCreateHandler = (type: NoteTargetType) =>
   defineEventHandler(async (event) => {
     const { id } = routeParamsAs(event, idParamSchema)
-    const { content } = await readBodyAs(event, createNoteSchema)
+    const { content, attachmentIds } = await readBodyAs(event, createNoteWithAttachmentsSchema)
     const author = await getCurrentUser(event)
     setResponseStatus(event, 201)
-    return createNote({ type, id }, content, author.id)
+    return createNote({ type, id }, content, author.id, attachmentIds)
   })

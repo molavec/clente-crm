@@ -31,6 +31,24 @@ export const createNoteShape = {
   content: z.string().trim().min(1).max(10000).describe('Texto de la nota'),
 }
 
+/** Cuerpo de POST /api/<recurso>/[id]/notes en la UI: texto + adjuntos ya subidos (solo REST, no MCP). */
+export const createNoteWithAttachmentsSchema = z.object({
+  ...createNoteShape,
+  attachmentIds: z.array(z.uuid()).max(10).default([]),
+})
+
+/** Cuerpo de PATCH /api/notes/[id]. */
+export const updateNoteSchema = z.object(createNoteShape)
+
+export const attachmentPresignSchema = z.object({
+  name: z.string().max(255).default(''),
+  type: z.string().max(255).default(''),
+  size: z.coerce.number().int().positive(),
+  noteId: z.uuid().optional(),
+})
+
+export const attachmentCompleteSchema = z.object({ id: z.uuid() })
+
 export const noteTargetShape = {
   targetType: noteTargetType.describe('Tipo de objetivo: deal, contact o company'),
   targetId: z.uuid().describe('UUID del deal, contacto o empresa'),
@@ -214,6 +232,8 @@ export const viewUpdateSchema = z.object({
 
 const loginEmail = z.string().trim().toLowerCase().pipe(z.email('Email inválido'))
 
+const newPassword = z.string().min(10, 'La contraseña debe tener al menos 10 caracteres').max(200)
+
 export const loginSchema = z.object({
   email: loginEmail,
   password: z.string().min(1, 'Escribe tu contraseña').max(200),
@@ -222,11 +242,23 @@ export const loginSchema = z.object({
 export const signupSchema = z.object({
   name: z.string().trim().min(1, 'Escribe tu nombre').max(120),
   email: loginEmail,
-  password: z.string().min(10, 'La contraseña debe tener al menos 10 caracteres').max(200),
+  password: newPassword,
+})
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().max(200).default(''),
+  password: newPassword,
+})
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1).max(200),
+  password: newPassword,
 })
 
 export type LoginInput = z.infer<typeof loginSchema>
 export type SignupInput = z.infer<typeof signupSchema>
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>
 
 // ─── OAuth para clientes MCP ────────────────────────────────────────────────
 // Nombres de campo de OAuth (snake_case): así los envían los clientes.
@@ -269,6 +301,8 @@ export const oauthTokenSchema = z.object({
 
 export const apiKeyCreateSchema = z.object({
   name: z.string().trim().min(1, 'Ponle un nombre a la clave').max(120),
+  // Sin indicarlo, la clave sirve solo para MCP (como antes de existir el alcance "api")
+  scopes: z.array(z.enum(KEY_SCOPES)).min(1, 'Elige al menos un alcance').default([MCP_SCOPE]),
 })
 
 export type OAuthRegisterInput = z.infer<typeof oauthRegisterSchema>

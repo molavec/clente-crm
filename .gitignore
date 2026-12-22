@@ -28,3 +28,6 @@ logs
 
 # Material de referencia local
 docs/examples/
+
+# Adjuntos subidos al disco en desarrollo (UPLOAD_DIR por defecto)
+/data/

@@ -106,14 +106,26 @@ export interface CompanyRow extends Pick<Company, 'id' | 'name' | 'website' | 'i
 
 export type StageRef = Pick<Stage, 'id' | 'name' | 'outcome'>
 
+export interface NoteAttachment {
+  id: string
+  /** Nombre original del archivo. */
+  name: string
+  mimeType: string
+  size: number
+  createdAt: string
+}
+
 export interface Note {
   id: string
   content: string
   createdAt: string
   updatedAt: string
   author: { id: string, name: string, isSystem: boolean }
+  /** Quién la editó por última vez; null si nunca se editó (la fecha de edición es `updatedAt`). */
+  updatedBy: { id: string, name: string } | null
   /** Deal al que pertenece la nota (null si es de un contacto o empresa). */
   deal: { id: string, title: string } | null
+  attachments: NoteAttachment[]
 }
 
 export type UserRef = EntityRef
@@ -184,13 +196,15 @@ export interface CompanyDetail extends Company {
   deals: (DealSummary & { contact: EntityRef | null })[]
 }
 
-export type ActivityType = 'note' | 'stage_change' | 'mcp_action'
+export type ActivityType = 'note' | 'note_added' | 'note_edited' | 'stage_change' | 'mcp_action'
 
 export interface Activity {
   id: string
   type: ActivityType
   content: string
   createdAt: string
+  /** Quién hizo la acción; null en las entradas antiguas o automáticas. */
+  author: { id: string, name: string } | null
 }
 
 export interface Breadcrumb {

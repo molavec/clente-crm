@@ -66,6 +66,8 @@ const listSection = computed(() => (section.value === 'settings' ? null : sectio
 
 const sectionLabel = computed(() => SECTIONS.find((s) => s.id === section.value)?.label ?? 'Configuración')
 
+const settingsGroups = computed(() => getSettingsGroups(login.enabled))
+
 /** Grupo de configuración abierto (/settings/<grupo>). */
 const activeSettingsGroup = computed(() => (section.value === 'settings' ? String(route.params.group ?? '') : null))
 
@@ -295,7 +297,7 @@ const handleNewPipeline = async () => {
         <!-- Configuración: grupos de opciones -->
         <section v-if="section === 'settings'">
           <ul class="views">
-            <li v-for="group in SETTINGS_GROUPS" :key="group.id" class="view-item">
+            <li v-for="group in settingsGroups" :key="group.id" class="view-item">
               <NuxtLink
                 :to="`/settings/${group.id}`"
                 class="view-link"

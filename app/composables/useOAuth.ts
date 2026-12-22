@@ -17,7 +17,7 @@ export const useOAuth = () => ({
 
 export const useConnections = () => ({
   /** Clave personal nueva: `token` es el texto completo (no se vuelve a mostrar). */
-  createKey: (name: string) =>
-    $fetch<{ token: string, connection: ApiConnection }>('/api/me/connections', { method: 'POST', body: { name } }),
+  createKey: (name: string, scopes: KeyScope[]) =>
+    $fetch<{ token: string, connection: ApiConnection }>('/api/me/connections', { method: 'POST', body: { name, scopes } }),
   revoke: (id: string) => $fetch(`/api/me/connections/${id}`, { method: 'DELETE' }),
 })

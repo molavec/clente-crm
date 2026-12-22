@@ -1,8 +1,9 @@
 // Login de personas: email y contraseña, Google y la sesión (cookie sellada de nuxt-auth-utils).
 // Solo con NUXT_PUBLIC_LOGIN_ENABLED; el usuario de cada petición lo resuelve getCurrentUser.
 import type { H3Event } from 'h3'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, gt, isNull, sql } from 'drizzle-orm'
 import type { AuthOptions } from '../../shared/types/auth'
+import { hashResetToken } from '../database/password-reset'
 import { users } from '../database/schema'
 
 /** El mismo mensaje para email desconocido y contraseña errónea: no revela qué cuentas existen. */
@@ -91,6 +92,47 @@ export async function findOrCreateGoogleUser(profile: { sub: string, email: stri
     .values({ name: profile.name || profile.email, email: profile.email.toLowerCase(), googleSub: profile.sub })
     .returning()
   return created!
+}
+
+/**
+ * Cambia la contraseña propia; las sesiones abiertas antes dejan de valer (getCurrentUser).
+ * Quien no tiene una (entró con Google) la define sin indicar la actual.
+ */
+export async function changePassword(user: UserRow, input: ChangePasswordInput) {
+  if (isDemoMode()) fail(403, 'En la demo no se puede cambiar la contraseña.')
+  if (user.passwordHash && !(await verifyPassword(user.passwordHash, input.currentPassword))) {
+    fail(400, 'La contraseña actual no es correcta.')
+  }
+  await useDb()
+    .update(users)
+    .set({
+      passwordHash: await hashPassword(input.password),
+      passwordChangedAt: new Date(),
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+    })
+    .where(eq(users.id, user.id))
+}
+
+/** Pone la contraseña con un enlace de restablecimiento. El UPDATE lo consume: sirve una sola vez. */
+export async function resetPassword(input: ResetPasswordInput) {
+  const [user] = await useDb()
+    .update(users)
+    .set({
+      passwordHash: await hashPassword(input.password),
+      passwordChangedAt: new Date(),
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+    })
+    .where(and(
+      eq(users.resetTokenHash, hashResetToken(input.token)),
+      gt(users.resetTokenExpiresAt, new Date()),
+      eq(users.isSystem, false),
+      isNull(users.disabledAt),
+    ))
+    .returning({ email: users.email })
+  if (!user) fail(400, 'El enlace no es válido o ya venció. Pide uno nuevo.')
+  return user!
 }
 
 /** Abre la sesión (cookie) y anota el último ingreso. */

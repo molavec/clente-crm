@@ -26,6 +26,10 @@ export const useAuth = () => {
       googleRedirect.value = redirect
       return navigateTo('/auth/google', { external: true })
     },
+    changePassword: (body: { currentPassword: string, password: string }) =>
+      $fetch('/api/me/password', { method: 'PATCH', body }),
+    resetPassword: (body: { token: string, password: string }) =>
+      $fetch('/api/auth/reset-password', { method: 'POST', body }),
     logout: async () => {
       await clear()
       reloadNuxtApp({ path: '/login' })

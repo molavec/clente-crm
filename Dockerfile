@@ -14,6 +14,8 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter clentecrm
 COPY . .
 RUN pnpm build
+# Comandos de administración (p. ej. restablecer una contraseña), en un solo archivo
+RUN pnpm build:cli
 
 FROM node:22-alpine AS runtime
 WORKDIR /app

@@ -4,6 +4,8 @@
 // #############
 const TYPE_LABEL: Record<string, string> = {
   note: 'Registro',
+  note_added: 'Nota',
+  note_edited: 'Nota editada',
   stage_change: 'Cambio de etapa',
   mcp_action: 'Agente MCP',
 }
@@ -32,7 +34,7 @@ const { data: activities, error } = await useDealActivities(() => props.dealId)
         </div>
         <div class="timeline-end entry">
           <div class="text-xs opacity-60">
-            {{ TYPE_LABEL[activity.type] ?? activity.type }} ·
+            {{ TYPE_LABEL[activity.type] ?? activity.type }}<template v-if="activity.author"> · {{ activity.author.name }}</template> ·
             <time :datetime="activity.createdAt" :title="formatDateTime(activity.createdAt)">
               {{ formatRelative(activity.createdAt) }}
             </time>
@@ -61,6 +63,12 @@ const { data: activities, error } = await useDealActivities(() => props.dealId)
 
 .dot-stage_change {
   background-color: var(--color-primary);
+  opacity: 1;
+}
+
+.dot-note_added,
+.dot-note_edited {
+  background-color: var(--color-success);
   opacity: 1;
 }
 

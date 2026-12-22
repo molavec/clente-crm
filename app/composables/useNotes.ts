@@ -11,6 +11,9 @@ export const useNoteList = (resource: MaybeRefOrGetter<NoteResource>, id: MaybeR
 
 /** Acciones sobre notas. */
 export const useNotes = () => ({
-  create: (resource: NoteResource, id: string, content: string) =>
-    $fetch(notesUrl(resource, id), { method: 'POST', body: { content } }),
+  create: (resource: NoteResource, id: string, content: string, attachmentIds: string[] = []) =>
+    $fetch(notesUrl(resource, id), { method: 'POST', body: { content, attachmentIds } }),
+  /** Edita el texto; el servidor anota quién la editó. */
+  update: (noteId: string, content: string) =>
+    $fetch<Note>(`/api/notes/${noteId}`, { method: 'PATCH', body: { content } }),
 })

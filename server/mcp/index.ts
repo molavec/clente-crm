@@ -27,7 +27,7 @@ export default defineMcpHandler({
     }
 
     if (token && key && safeEqual(token, key)) return
-    const user = token ? await resolveBearer(token) : null
+    const user = token ? await resolveBearer(token, MCP_SCOPE) : null
     if (user) {
       event.context.mcpUser = user
       return

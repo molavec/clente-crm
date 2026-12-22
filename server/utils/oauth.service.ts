@@ -7,9 +7,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { H3Event } from 'h3'
 import { and, desc, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import type { ApiConnection } from '../../shared/types/auth'
+import { MCP_SCOPE, hasScope, parseScopes, type KeyScope } from '../../shared/utils/api-scopes'
 import { apiTokens, oauthClients, oauthCodes, users } from '../database/schema'
-
-export const MCP_SCOPE = 'mcp'
 
 const CODE_TTL_MS = 10 * 60 * 1000
 const ACCESS_TTL_S = 60 * 60 * 24 // 1 día
@@ -332,11 +331,14 @@ export async function refreshAccessToken(input: OAuthTokenInput, clientSecret: s
 
 // ─── Bearer del MCP y claves personales ─────────────────────────────────────
 
-/** Persona dueña de un token Bearer vigente (no revocado, no vencido, usuario activo); null si no. */
-export async function resolveBearer(token: string) {
+/**
+ * Persona dueña de un token Bearer vigente (no revocado, no vencido, usuario activo) y con el alcance
+ * pedido (mcp o api); null si no.
+ */
+export async function resolveBearer(token: string, scope: KeyScope) {
   const db = useDb()
   const [row] = await db
-    .select({ tokenId: apiTokens.id, user: users })
+    .select({ tokenId: apiTokens.id, scope: apiTokens.scope, user: users })
     .from(apiTokens)
     .innerJoin(users, eq(apiTokens.userId, users.id))
     .where(and(
@@ -346,7 +348,7 @@ export async function resolveBearer(token: string) {
       isNull(users.disabledAt),
       eq(users.isSystem, false),
     ))
-  if (!row) return null
+  if (!row || !hasScope(row.scope, scope)) return null
 
   // Sin esperar: no frena la petición
   db.update(apiTokens).set({ lastUsedAt: new Date() }).where(eq(apiTokens.id, row.tokenId))
@@ -355,11 +357,11 @@ export async function resolveBearer(token: string) {
 }
 
 /** Clave personal (Configuración → Conexiones): no vence; el texto completo se muestra una sola vez. */
-export async function createApiKey(userId: string, name: string) {
+export async function createApiKey(userId: string, name: string, scopes: readonly KeyScope[] = [MCP_SCOPE]) {
   const token = randomToken(PREFIX.key)
   const [row] = await useDb()
     .insert(apiTokens)
-    .values({ userId, name, tokenHash: hashToken(token), tokenPrefix: token.slice(0, VISIBLE_PREFIX_LENGTH), scope: MCP_SCOPE })
+    .values({ userId, name, tokenHash: hashToken(token), tokenPrefix: token.slice(0, VISIBLE_PREFIX_LENGTH), scope: scopes.join(' ') })
     .returning()
   return { token, connection: toConnection(row!) }
 }
@@ -368,6 +370,7 @@ const toConnection = (row: typeof apiTokens.$inferSelect): ApiConnection => ({
   id: row.id,
   name: row.name,
   kind: row.clientId ? 'oauth' : 'key',
+  scopes: parseScopes(row.scope),
   tokenPrefix: row.tokenPrefix,
   createdAt: row.createdAt.toISOString(),
   lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
