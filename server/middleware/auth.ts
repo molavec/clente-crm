@@ -3,7 +3,7 @@
 // Un Bearer con alcance "api" también vale (lo resuelve getCurrentUser), salvo en SESSION_ONLY_API (server/utils/api-access.ts).
 // /api/demo/reset valida su propio Bearer (CRON_SECRET). /mcp no pasa por aquí: valida su Bearer en server/mcp/index.ts.
 
-const PUBLIC_API = ['/api/health', '/api/auth/', '/api/_auth/', '/api/oauth/register', '/api/oauth/token', '/api/demo/reset']
+const PUBLIC_API = ['/api/health', '/api/auth/', '/api/_auth/', '/api/oauth/register', '/api/oauth/token', '/api/demo/reset', '/api/openapi.json', '/api/docs']
 
 export default defineEventHandler(async (event) => {
   if (!isAuthEnabled()) return
