@@ -90,7 +90,7 @@ const handleDecision = async (decision: 'approve' | 'deny') => {
 
       <p class="text-xs opacity-60">
         Al aprobar volverás a <span class="font-mono">{{ returnHost }}</span>. Puedes revocar el acceso cuando quieras en
-        Configuración → Agentes IA (MCP).
+        Configuración → Agentes IA y API.
       </p>
 
       <div v-if="decisionError" role="alert" class="alert alert-error alert-soft text-sm">{{ decisionError }}</div>

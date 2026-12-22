@@ -54,7 +54,8 @@ export async function findSessionUser(session: { user?: { id?: string }, loggedI
  * Usuario que realiza la acción. Es el ÚNICO punto que resuelve al usuario de una
  * petición: el resto del código no debe buscar usuarios por su cuenta.
  * - Sin login: el usuario por defecto (DEFAULT_USER_EMAIL).
- * - Con login: el de la sesión, si sigue existiendo, no está desactivado y no cambió su contraseña después; si no, 401
+ * - Con login: el de la sesión, si sigue existiendo, no está desactivado y no cambió su contraseña después.
+ *   Sin sesión vale un Bearer con alcance "api" (clave personal), salvo en SESSION_ONLY_API. Si no hay ninguno, 401
  *   (y se borra la sesión, así el cliente vuelve al login).
  * Se resuelve una vez por petición (event.context.currentUser).
  */
@@ -68,6 +69,16 @@ export async function getCurrentUser(event: H3Event) {
   const session = await getUserSession(event)
   const user = await findSessionUser(session)
   if (!user) {
+    // Sin sesión válida: clave personal con alcance "api" (n8n, Make, scripts), salvo en rutas solo de sesión
+    const token = getHeader(event, 'authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim()
+    if (token && !isSessionOnlyPath(event.path)) {
+      const bearerUser = await resolveBearer(token, API_SCOPE)
+      if (bearerUser) {
+        event.context.currentUser = bearerUser
+        return bearerUser
+      }
+    }
+
     if (session.user) await clearUserSession(event)
     throw createError({ statusCode: 401, statusMessage: 'Inicia sesión para continuar.' })
   }

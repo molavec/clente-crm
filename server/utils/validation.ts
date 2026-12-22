@@ -301,6 +301,8 @@ export const oauthTokenSchema = z.object({
 
 export const apiKeyCreateSchema = z.object({
   name: z.string().trim().min(1, 'Ponle un nombre a la clave').max(120),
+  // Sin indicarlo, la clave sirve solo para MCP (como antes de existir el alcance "api")
+  scopes: z.array(z.enum(KEY_SCOPES)).min(1, 'Elige al menos un alcance').default([MCP_SCOPE]),
 })
 
 export type OAuthRegisterInput = z.infer<typeof oauthRegisterSchema>

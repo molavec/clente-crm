@@ -236,7 +236,7 @@ export const SETTINGS_GROUPS = [
   { id: 'account', scope: 'user', label: 'Mi cuenta', description: 'Tu contraseña. Solo para ti.', requiresLogin: true },
   { id: 'deals', scope: 'app', label: 'Deals y pipelines', description: 'Valores iniciales del tablero y de los pipelines nuevos.' },
   { id: 'contacts', scope: 'app', label: 'Contactos', description: 'Reglas de los formularios de contactos.' },
-  { id: 'mcp', scope: 'app', label: 'Agentes IA (MCP)', description: 'Acceso de los agentes IA al CRM.' },
+  { id: 'mcp', scope: 'app', label: 'Agentes IA y API', description: 'Acceso de agentes IA, flujos y scripts al CRM.' },
   { id: 'notifications', scope: 'app', label: 'Notificaciones', description: 'Avisos por correo y resúmenes.' },
 ] as const
 
